@@ -75,6 +75,7 @@ table.t tr.fut td{color:#a3abbb}
 table.t td.bl,table.t th.bl{border-left:2px solid #c9d2e4}
 table.t td.l{max-width:330px;overflow:hidden;text-overflow:ellipsis}
 table.t.sm{font-size:10.5px}table.t.sm td{padding:2px 5px}table.t.sm th{padding:3px 5px}
+table.t.dre tr.sub td{background:#eef2f9}table.t.dre tr.tot td{background:#dfe7f4}
 table.t.xs{font-size:9.6px}table.t.xs td{padding:1px 4px}table.t.xs th{padding:2px 4px}
 table.t td.l{max-width:300px}
 .pos{color:var(--pos)}.neg{color:var(--neg)}.neu{color:var(--neu)}
@@ -88,6 +89,9 @@ table.t td.l{max-width:300px}
 .kpi .kl{font-size:11.5px;color:var(--sub);line-height:1.5}
 .kpi .kl b{font-weight:700}
 .kpi.mini .kv{font-size:18px}
+.kpi.cx{padding:14px 16px}.kpi.cx.atual{border:2px solid var(--navy);background:#f5f8fd}
+.cxl{display:flex;align-items:center;gap:10px;margin:8px 0}.cxl small{display:block;font-size:11px;color:var(--sub);white-space:nowrap}.cxl b{font-size:19px;color:var(--navy);white-space:nowrap}.cxl .seta{font-size:22px;color:#9aa3b5}
+.cxv{font-size:17px;font-weight:800;margin-bottom:2px}
 .manch{font-size:15px;font-weight:700;color:var(--navy);line-height:1.35}
 .manch .neg{color:var(--neg)}.manch .pos{color:var(--pos)}
 ul.auto{margin:0;padding:0 0 0 16px;font-size:12px;line-height:1.45}
@@ -438,6 +442,7 @@ function serie(a, key, t = 'R') {
   return Array(12).fill(0);
 }
 const temAno = a => !!(ST.dre[a] || ST.dre['h' + a]);
+const temMes = (a, i) => { const d = ST.dre[a] || ST.dre['h' + a]; return !!d && d.meses.includes(i); };
 const vm = (a, k, t, m) => serie(a, k, t)[m] || 0;
 const va = (a, k, t, m) => acum(serie(a, k, t), m);
 function filhos(key) { // contas abaixo de um grupo, em todos os anos carregados
@@ -451,17 +456,32 @@ const bomSobe = key => SOBE.has(key);
 // ================================================================ gráficos (SVG)
 function eixo(min, max) { const r = max - min || 1, p = Math.pow(10, Math.floor(Math.log10(r / 4))), st = [1, 2, 2.5, 5, 10].map(x => x * p).find(x => r / x <= 5) || p * 10; return { lo: Math.floor(min / st) * st, hi: Math.ceil(max / st) * st, st }; }
 const curto = v => { const a = Math.abs(v); return a >= 1e6 ? nf1.format(v / 1e6) + ' mi' : a >= 1e3 ? nf0.format(v / 1e3) + ' mil' : nf0.format(v); };
+// rótulos: barras e linhas mostram o valor (1,1 mi · 700 mil); séries com semRot ficam sem rótulo
 function grafico(o) {
-  const W = o.w || 560, Hh = o.h || 220, ml = 54, mr = 10, mt = 26, mb = 22, iw = W - ml - mr, ih = Hh - mt - mb;
+  const W = o.w || 560, Hh = o.h || 220, ml = 54, mr = 12, mt = 30, mb = 22, iw = W - ml - mr, ih = Hh - mt - mb;
   const labs = o.labels, n = labs.length, vals = o.series.flatMap(s => s.vals.filter(v => v != null));
   const ax = eixo(Math.min(0, ...vals), Math.max(0, ...vals)); const y = v => mt + ih - (v - ax.lo) / (ax.hi - ax.lo) * ih; const bw = iw / n;
-  const bars = o.series.filter(s => s.tipo === 'bar'), nb = bars.length || 1, gw = bw * 0.78, w1 = gw / nb;
+  const bars = o.series.filter(s => s.tipo === 'bar'), nb = bars.length || 1, gw = bw * 0.8, w1 = gw / nb, fs = o.fs || 9;
   let g = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" font-family="Segoe UI,Arial" font-size="10">`;
-  for (let v = ax.lo; v <= ax.hi + 1e-9; v += ax.st) g += `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="${Math.abs(v) < 1e-9 ? '#9aa3b5' : '#e6e9f0'}"/><text x="${ml - 5}" y="${y(v) + 3}" text-anchor="end" fill="#7b8496">${curto(v)}</text>`;
+  for (let v = ax.lo; v <= ax.hi + 1e-9; v += ax.st) g += `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="${Math.abs(v) < 1e-9 ? '#9aa3b5' : '#eceff4'}"/><text x="${ml - 5}" y="${y(v) + 3}" text-anchor="end" fill="#7b8496">${curto(v)}</text>`;
   labs.forEach((l, i) => (g += `<text x="${ml + bw * i + bw / 2}" y="${Hh - 6}" text-anchor="middle" fill="#5b6478">${esc(l)}</text>`));
-  bars.forEach((s, j) => s.vals.forEach((v, i) => { if (v == null) return; const x = ml + bw * i + (bw - gw) / 2 + j * w1, y0 = y(0), y1 = y(v); g += `<rect x="${x.toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${(w1 - 1).toFixed(1)}" height="${Math.max(0.5, Math.abs(y1 - y0)).toFixed(1)}" fill="${s.cor}" rx="1.5"/>`; }));
-  o.series.filter(s => s.tipo === 'line').forEach(s => { const pts = s.vals.map((v, i) => (v == null ? null : [ml + bw * i + bw / 2, y(v)])); let d = ''; pts.forEach((p, i) => { if (!p) return; d += (d && pts[i - 1] ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1); }); g += `<path d="${d}" fill="none" stroke="${s.cor}" stroke-width="2.2" ${s.trac ? 'stroke-dasharray="5 3"' : ''}/>`; pts.forEach(p => p && (g += `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="${s.cor}"/>`)); });
-  let lx = ml; o.series.forEach(s => { g += s.tipo === 'bar' ? `<rect x="${lx}" y="6" width="11" height="9" fill="${s.cor}" rx="1.5"/>` : `<line x1="${lx}" x2="${lx + 13}" y1="11" y2="11" stroke="${s.cor}" stroke-width="2.4" ${s.trac ? 'stroke-dasharray="4 2"' : ''}/>`; g += `<text x="${lx + 16}" y="14" fill="#3a4357">${esc(s.nome)}</text>`; lx += 24 + s.nome.length * 5.6; });
+  let rot = '';
+  bars.forEach((s, j) => s.vals.forEach((v, i) => {
+    if (v == null) return; const x = ml + bw * i + (bw - gw) / 2 + j * w1, y0 = y(0), y1 = y(v), cx = x + (w1 - 1) / 2;
+    g += `<rect x="${x.toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${(w1 - 1).toFixed(1)}" height="${Math.max(0.5, Math.abs(y1 - y0)).toFixed(1)}" fill="${s.cor}" rx="1.5"/>`;
+    if (s.semRot || Math.abs(v) < 0.5) return;
+    const t = curto(v), cor = s.corRot || '#1d2433';
+    if (w1 >= 30) rot += `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y1 - 3 : y1 + fs + 1).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${cor}" class="rt">${t}</text>`;
+    else { const yy = v >= 0 ? y1 - 3 : y1 + 3; rot += `<text transform="translate(${(cx + fs / 3).toFixed(1)},${yy.toFixed(1)}) rotate(-90)" text-anchor="${v >= 0 ? 'start' : 'end'}" font-size="${fs}" font-weight="700" fill="${cor}" class="rt">${t}</text>`; }
+  }));
+  o.series.filter(s => s.tipo === 'line').forEach(s => {
+    const pts = s.vals.map((v, i) => (v == null ? null : [ml + bw * i + bw / 2, y(v), v])); let d = '';
+    pts.forEach((p, i) => { if (!p) return; d += (d && pts[i - 1] ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1); });
+    g += `<path d="${d}" fill="none" stroke="${s.cor}" stroke-width="2.2" ${s.trac ? 'stroke-dasharray="5 3"' : ''}/>`;
+    pts.forEach(p => { if (!p) return; g += `<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="${s.cor}"/>`; if (!s.semRot && Math.abs(p[2]) >= 0.5) rot += `<text x="${p[0].toFixed(1)}" y="${(p[1] - 6).toFixed(1)}" text-anchor="middle" font-size="${fs - 0.5}" font-weight="700" fill="${s.corRot || s.cor}" class="rt">${curto(p[2])}</text>`; });
+  });
+  g += `<g paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">${rot}</g>`;
+  let lx = ml; o.series.forEach(s => { g += s.tipo === 'bar' ? `<rect x="${lx}" y="8" width="11" height="9" fill="${s.cor}" rx="1.5"/>` : `<line x1="${lx}" x2="${lx + 13}" y1="13" y2="13" stroke="${s.cor}" stroke-width="2.4" ${s.trac ? 'stroke-dasharray="4 2"' : ''}/>`; g += `<text x="${lx + 16}" y="16" fill="#3a4357">${esc(s.nome)}</text>`; lx += 24 + s.nome.length * 5.6; });
   return g + '</svg>';
 }
 function cascata(itens, W = 600, Hh = 250) {
@@ -591,7 +611,7 @@ function sOPR() {
 }
 
 // ---------------------------------------------------------------- faturamento
-const COR = { a: '#0b2559', a1: '#8aa0c8', a2: '#c3cfe4', meta: '#6fb33f', metaO: '#b9dc9d' };
+const COR = { a: '#0b2559', a1: '#7f96c2', a2: '#c3cfe4', meta: '#6fb33f', metaO: '#b9dc9d', a24: '#c9a227' };
 function fatTabela(Lh, a, m, cls = '') {
   const r = Lh.real[a] || [], g = Lh.metaG[a] || [], mo = Lh.meta[a] || [], p1 = Lh.real[a - 1] || [], p2 = Lh.real[a - 2];
   let h = `<table class="t ${cls}"><tr><th class="l">Mês</th>${p2 ? `<th>Real ${a - 2}</th>` : ''}<th>Real ${a - 1}</th><th>Meta ${a}</th><th>Meta revisada</th><th>Real ${a}</th><th class="bl">Dif. (R$)</th><th>Real × meta</th><th>× ${a - 1}</th></tr>`;
@@ -605,7 +625,7 @@ function fatTabela(Lh, a, m, cls = '') {
 }
 function fatGrafico(Lh, a, m, w = 540, h = 230) {
   const lab = MES.map(x => x), r = (Lh.real[a] || []).map((v, i) => (i > m ? null : v));
-  const s = [{ nome: 'Meta revisada', tipo: 'bar', cor: COR.metaO, vals: Lh.metaG[a] || [] }, { nome: 'Real ' + a, tipo: 'bar', cor: COR.a, vals: r }, { nome: 'Real ' + (a - 1), tipo: 'line', cor: COR.a1, vals: Lh.real[a - 1] || [] }];
+  const s = [{ nome: 'Meta revisada', tipo: 'bar', cor: COR.metaO, semRot: true, vals: Lh.metaG[a] || [] }, { nome: 'Real ' + a, tipo: 'bar', cor: COR.a, vals: r }, { nome: 'Real ' + (a - 1), tipo: 'line', cor: COR.a1, vals: Lh.real[a - 1] || [] }];
   if (Lh.real[a - 2]) s.push({ nome: 'Real ' + (a - 2), tipo: 'line', cor: '#c9a227', trac: true, vals: Lh.real[a - 2] });
   return grafico({ labels: lab, series: s, w, h });
 }
@@ -639,13 +659,19 @@ function sFatUnidade(u, nome, i) {
   const x = unidade(u); if (!x || !x.cons) return '';
   const a = ST.ano, m = ST.mes; let sub = '';
   if (x.linhas.length) {
-    sub = `<div class="h4">Linhas · acumulado até ${MES[m]}</div><table class="t sm"><tr><th class="l">Linha</th><th>Meta rev.</th><th>Real ${a}</th><th>%</th><th>Real ${a - 1}</th><th>× ${a - 1}</th>${x.cons.real[a - 2] ? `<th>Real ${a - 2}</th>` : ''}</tr>` +
+    sub = `<div class="h4">Produtos · acumulado até ${MES[m]}</div><table class="t sm"><tr><th class="l">Produto</th><th>Meta rev.</th><th>Real ${a}</th><th>%</th><th>Real ${a - 1}</th><th>× ${a - 1}</th>${x.cons.real[a - 2] ? `<th>Real ${a - 2}</th>` : ''}</tr>` +
       x.linhas.map(l => { const ra = acum(l.real[a] || [], m), ga = acum(l.metaG[a] || [], m), p1 = acum(l.real[a - 1] || [], m); return `<tr><td class="l">${esc(l.nome)}</td><td>${N(ga)}</td><td><b>${N(ra)}</b></td><td>${cp(dp(ra, ga), true)}</td><td>${N(p1)}</td><td>${cp(dp(ra, p1), true)}</td>${x.cons.real[a - 2] ? `<td>${l.real[a - 2] ? N(acum(l.real[a - 2], m)) : '–'}</td>` : ''}</tr>`; }).join('') + '</table>';
   }
-  const corpo = `<div class="manch">${E('fu-m' + i, fatManchete(x.cons, a, m, nome), 'div')}</div><div class="row f1"><div class="col" style="flex:none">${fatTabela(x.cons, a, m, x.linhas.length ? 'sm' : '')}</div><div class="col f1">${fatGrafico(x.cons, a, m, 560, x.linhas.length ? 210 : 280)}${sub}${x.linhas.length ? '' : iaBox('UNIDADES', 2)}</div></div>`;
-  return slide('fat-u' + i, '1. Faturamento', `Faturamento · ${nome}`, `Orçado × Realizado · ${mesTxt()}`, corpo);
+  const corpo = `<div class="manch">${E('fu-m' + i, fatManchete(x.cons, a, m, nome), 'div')}</div><div class="row f1"><div class="col" style="flex:none">${fatTabela(x.cons, a, m, x.linhas.length ? 'sm' : '')}</div><div class="col f1">${fatGrafico(x.cons, a, m, 560, x.linhas.length ? 230 : 300)}${sub}${x.linhas.length ? '' : iaBox('UNIDADES', 2)}</div></div>`;
+  return slide('fat-u' + i, '1. Faturamento', `Faturamento · ${nome}${x.linhas.length ? ' · consolidado' : ''}`, `Orçado × Realizado · ${mesTxt()}`, corpo)
+    + x.linhas.map((l, j) => sFatProduto(l, nome, i + '-' + j)).join('');
 }
-
+function nomeProduto(n) { return n.replace(/\s+/g, ' ').trim().toLowerCase().replace(/(^|[\s(/-])\S/g, c => c.toUpperCase()); }
+function sFatProduto(l, unid, id) {
+  const a = ST.ano, m = ST.mes, nm = nomeProduto(l.nome);
+  const corpo = `<div class="manch">${E('fp-m' + id, fatManchete(l, a, m, nm), 'div')}</div><div class="row f1"><div class="col" style="flex:none">${fatTabela(l, a, m, '')}</div><div class="col f1">${fatGrafico(l, a, m, 600, 400)}</div></div>`;
+  return slide('fat-p' + id, '1. Faturamento', `Faturamento · ${unid} · ${nm}`, `Orçado × Realizado por produto · ${mesTxt()}`, corpo);
+}
 // ---------------------------------------------------------------- estoque, inadimplência
 function sEstoque() {
   const a = ST.ano, m = ST.mes, S = ST.estoque;
@@ -686,16 +712,16 @@ function sSaldos() {
 }
 function sCaixaAnos() {
   const a = ST.ano, m = ST.mes, B = ST.bancos; if (!B || !B[a]) return '';
-  const anos = [a - 2, a - 1, a].filter(y => B[y]); const cor = { [a]: COR.a, [a - 1]: COR.a1, [a - 2]: '#c9a227' };
+  const anos = [a - 2, a - 1, a].filter(y => B[y]); const cor = { [a]: COR.a, [a - 1]: COR.a1, [a - 2]: COR.a24 };
   const vari = y => MES.map((_, i) => (B[y][i] && B[y][i].tem && !(y === a && i > m) ? B[y][i].fim - B[y][i].ini : null));
   const sald = y => MES.map((_, i) => (B[y][i] && B[y][i].tem && !(y === a && i > m) ? B[y][i].fim : null));
-  const g1 = grafico({ labels: MES, series: anos.map(y => ({ nome: String(y), tipo: 'bar', cor: cor[y], vals: vari(y) })), w: 600, h: 250 });
-  const g2 = grafico({ labels: MES, series: anos.map(y => ({ nome: String(y), tipo: 'line', cor: cor[y], trac: y === a - 2, vals: sald(y) })), w: 600, h: 250 });
-  let t = `<table class="t sm"><tr><th class="l">Ano</th><th>Saldo em 01/jan</th><th>Saldo em ${MES[m]}</th><th>Variação jan–${MES[m]}</th><th>Meses positivos</th><th>Pior mês</th></tr>`;
-  anos.forEach(y => { const v = vari(y).slice(0, m + 1).filter(x => x != null); const i0 = B[y][0] ? B[y][0].ini : 0, f = B[y][m] ? B[y][m].fim : 0; const pior = v.length ? Math.min(...v) : 0;
-    t += `<tr${y === a ? ' class="sub"' : ''}><td class="l">${y}</td><td>${N(i0)}</td><td>${N(f)}</td><td class="${f - i0 < 0 ? 'neg' : 'pos'}">${N(f - i0)}</td><td>${v.filter(x => x > 0).length} de ${v.length}</td><td class="neg">${N(pior)} (${MES[vari(y).indexOf(pior)]})</td></tr>`; });
-  t += '</table>';
-  const corpo = `<div class="row"><div class="col f1"><div class="h4">Variação de caixa no mês</div>${g1}</div><div class="col f1"><div class="h4">Saldo disponível no fim do mês</div>${g2}</div></div><div class="row f1"><div class="col f1">${t}</div><div class="col" style="width:520px">${iaBox('CAIXA', 3)}</div></div>`;
+  const g1 = grafico({ labels: MES, series: anos.map(y => ({ nome: String(y), tipo: 'bar', cor: cor[y], corRot: y === a ? COR.a : '#5b6478', vals: vari(y) })), w: 620, h: 340, fs: 8.5 });
+  const g2 = grafico({ labels: MES, series: anos.map(y => ({ nome: String(y), tipo: 'line', cor: cor[y], trac: y === a - 2, semRot: y !== a, vals: sald(y) })), w: 600, h: 340 });
+  const blocos = anos.map(y => { const i0 = B[y][0] ? B[y][0].ini : 0, f = B[y][m] ? B[y][m].fim : 0, v = f - i0, vv = vari(y).slice(0, m + 1).filter(x => x != null);
+    return `<div class="kpi cx ${y === a ? 'atual' : ''}"><div class="kt">${y} · jan a ${MES[m]}</div><div class="cxl"><div><small>Saldo inicial (01/jan)</small><b>${R(i0)}</b></div><div class="seta">→</div><div><small>Saldo final (${MES[m]})</small><b>${R(f)}</b></div></div>
+      <div class="cxv ${v < 0 ? 'neg' : 'pos'}">${v < 0 ? 'Déficit' : 'Superávit'} de ${R(v)}</div><div class="kl">${vv.filter(x => x > 0).length} de ${vv.length} meses positivos</div></div>`; }).join('');
+  const corpo = `<div class="row"><div class="col f1"><div class="h4">Variação de caixa no mês</div>${g1}</div><div class="col f1"><div class="h4">Saldo disponível no fim do mês (${a})</div>${g2}</div></div>
+   <div class="row f1" style="align-items:flex-start"><div class="kpis f2" style="grid-template-columns:repeat(${anos.length},1fr)">${blocos}</div><div class="col f1">${iaBox('CAIXA', 3)}</div></div>`;
   return slide('caixa-anos', '2. Desempenho financeiro', `Variação de Caixa · ${anos.join(' × ')}`, 'Mês a mês, pelos extratos bancários (Posição Bancos)', corpo);
 }
 function sConciliacao() {
@@ -722,28 +748,43 @@ function cabComp(cp_ = false) {
   return `<tr><th class="l" rowspan="2">R$</th><th class="gp" colspan="${cp_ ? 3 : 4}">${MESN[m]}</th><th class="gp" colspan="3">Acumulado até ${MES[m]} · ${a}</th><th class="gp" colspan="2">${a - 1} (mesmo período)</th>${t24 ? `<th class="gp" colspan="2">${a - 2} (mesmo período)</th>` : ''}</tr>
    <tr><th>Orçado</th><th>Real</th><th>Δ%</th>${cp_ ? '' : `<th>${a - 1}</th>`}<th class="bl">Orçado</th><th>Real</th><th>Δ%</th><th class="bl">Real</th><th>${a} × ${a - 1}</th>${t24 ? `<th class="bl">Real</th><th>${a} × ${a - 2}</th>` : ''}</tr>`;
 }
+function linhasSinteticas() {
+  const L = [], add = (k, n, c) => { if (relevante(k)) L.push([k, n, c]); }, sub = (pai, ks) => (ks || filhos(pai).map(x => x[0])).forEach(k => add(k, '   ' + rotulo(k), ''));
+  add(K.REC, '(+) Receita bruta', 'sub'); sub(K.REC);
+  add(K.DED, '(−) Deduções da receita', 'sub'); sub(null, ['2.4', '2.5']);
+  add(K.RL, '(=) Receita líquida', 'tot');
+  add(K.VAR, '(−) Gastos e despesas variáveis', 'sub'); sub(null, ['31', '32', '33']);
+  add(K.MC, '(=) Margem de contribuição', 'tot');
+  add(K.FIX, '(−) Gastos e despesas fixas', 'sub'); sub(null, ['21', '22', '23', '25', '26', '27']);
+  add(K.EBITDA, '(=) EBITDA', 'tot');
+  add(K.OUT, '(−) Outras despesas e investimentos', 'sub'); sub(null, ['DESPESAS FINANCEIRAS', 'RECEITAS FINANCEIRAS', 'SAIDA IMOBILIZADO', 'SAIDA INVESTIMENTOS', 'ENTRADA INVESTIMENTOS', 'ENTRADA IMOBILIZADO']);
+  add(K.RES, '(=) Resultado de caixa', 'tot');
+  return L;
+}
 function sDRE() {
   const a = ST.ano, m = ST.mes;
-  if (!temAno(a)) return slide('dre', '2. Desempenho financeiro', 'Fluxo de Caixa · Treasy', '', pendente('Faltou a DRE do Treasy', 'Solte a DRE (analítica ou sintética) do plano ' + a + ' com Planejado e Realizado, e as de ' + (a - 1) + ' e ' + (a - 2) + ' com o Realizado.'));
-  const linhas = DRE_LIN.map(([k, n]) => linhaComp(k, n, /^\(=\)/.test(n) ? 'tot' : '')).join('');
+  if (!temAno(a)) return slide('dre', '2. Desempenho financeiro', 'Fluxo de Caixa · Treasy', '', pendente('Faltou a DRE do Treasy', 'Solte a DRE do plano ' + a + ' com Planejado e Realizado, e as de ' + (a - 1) + ' e ' + (a - 2) + ' com o Realizado.'));
+  const L = linhasSinteticas(), linhas = L.map(([k, n, c]) => linhaComp(k, n, c)).join('');
   const rr = va(a, K.REC, 'R', m), mrg = (k, y, t) => { const r = va(y, K.REC, t, m); return r ? va(y, k, t, m) / r : null; };
-  const marg = `<table class="t sm" style="width:auto"><tr><th class="l">Margens no acumulado</th><th>Real ${a}</th><th>Orçado</th><th>${a - 1}</th>${temAno(a - 2) ? `<th>${a - 2}</th>` : ''}</tr>${[[K.MC, 'Margem de contribuição'], [K.EBITDA, 'Margem EBITDA'], [K.RES, 'Resultado de caixa']].map(([k, n]) => `<tr><td class="l">${n}</td><td><b>${P(mrg(k, a, 'R'), false)}</b></td><td>${P(mrg(k, a, 'P'), false)}</td><td>${P(mrg(k, a - 1, 'R'), false)}</td>${temAno(a - 2) ? `<td>${P(mrg(k, a - 2, 'R'), false)}</td>` : ''}</tr>`).join('')}</table>`;
-  const corpo = `<table class="t">${cabComp()}${linhas}</table><div class="row f1"><div class="col">${marg}</div><div class="col f1">${iaBox('RESULTADO', 4)}</div></div>`;
-  return slide('dre', '2. Desempenho financeiro', `Fluxo de Caixa Realizado · Orçado × Realizado × Histórico`, `Treasy · regime de caixa · ${mesTxt()} e acumulado`, corpo);
+  const marg = `<div class="row" style="gap:10px;align-items:stretch">${[[K.MC, 'Margem de contribuição'], [K.EBITDA, 'Margem EBITDA'], [K.RES, 'Resultado de caixa']].map(([k, n]) => `<div class="kpi mini" style="flex:1"><div class="kt">${n} (acum.)</div><div class="kv">${P(mrg(k, a, 'R'), false)}</div><div class="kl">Orçado ${P(mrg(k, a, 'P'), false)} · ${a - 1}: ${P(mrg(k, a - 1, 'R'), false)}${temAno(a - 2) ? ` · ${a - 2}: ${P(mrg(k, a - 2, 'R'), false)}` : ''}</div></div>`).join('')}</div>`;
+  const s1 = slide('dre', '2. Desempenho financeiro', 'Fluxo de Caixa Sintético · Orçado × Realizado × Histórico', `Treasy · regime de caixa · ${mesTxt()} e acumulado`, `<table class="t ${L.length > 26 ? 'xs' : 'sm'} dre">${cabComp()}${linhas}</table>`);
+  const s2 = slide('dre-leitura', '2. Desempenho financeiro', 'Fluxo de Caixa · Margens e Leitura', `Acumulado até ${mesAb()}`, `${marg}<div class="row f1"><div class="col f1">${sCascataSVG()}</div><div class="col" style="width:420px">${iaBox('RESULTADO', 4)}</div></div>`);
+  return s1 + s2;
 }
-function sCascata() {
-  const a = ST.ano, m = ST.mes; if (!temAno(a)) return '';
+function cascataItens() {
+  const a = ST.ano, m = ST.mes;
   const it = [{ nome: 'Receita\nbruta', v: va(a, K.REC, 'R', m), total: true }, { nome: 'Deduções', v: -va(a, K.DED, 'R', m) }, { nome: 'Gastos\nvariáveis', v: -va(a, K.VAR, 'R', m) }, { nome: 'Gastos\nfixos', v: -va(a, K.FIX, 'R', m) }, { nome: 'EBITDA', v: va(a, K.EBITDA, 'R', m), total: true }];
   [['DESPESAS FINANCEIRAS', 'Despesas\nfinanceiras'], ['RECEITAS FINANCEIRAS', 'Receitas\nfinanceiras'], ['SAIDA IMOBILIZADO', 'Saída\nimobilizado'], ['SAIDA INVESTIMENTOS', 'Saída\ninvestimentos'], ['ENTRADA INVESTIMENTOS', 'Entrada\ninvestimentos'], ['ENTRADA IMOBILIZADO', 'Entrada\nimobilizado']].forEach(([k, l]) => { const v = va(a, k, 'R', m); if (Math.abs(v) > 1000) it.push({ nome: l, v: -v }); });
   it.push({ nome: 'Resultado\nde caixa', v: va(a, K.RES, 'R', m), total: true });
-  const corpo = `<div class="row f1"><div class="col f2">${cascata(it, 820, 400)}</div><div class="col f1"><div class="h4">Leitura da cascata</div><ul class="auto">${it.filter(x => !x.total).sort((x, y) => x.v - y.v).slice(0, 4).map(x => `<li>${esc(x.nome.replace('\n', ' '))}: <b>${R(x.v)}</b> (${P(Math.abs(x.v) / (it[0].v || 1), false)} da receita)</li>`).join('')}</ul>${iaBox('RECEITA_CAIXA', 3, 'Análise KND')}</div></div>`;
-  return slide('cascata', '2. Desempenho financeiro', `Da Receita ao Resultado de Caixa · acumulado até ${mesAb()}`, 'Cada barra mostra quanto da receita cada grupo consumiu', corpo);
+  return it;
 }
+function sCascataSVG() { return `<div class="h4">Da receita ao resultado de caixa · acumulado</div>${cascata(cascataItens(), 760, 400)}`; }
+function sCascata() { return ''; }
 function sReceitaCentros() {
   const a = ST.ano, m = ST.mes; if (!temAno(a)) return '';
   const fs = filhos(K.REC); const linhas = fs.map(([k, l]) => linhaComp(k, l)).join('') + linhaComp(K.REC, 'Receita bruta total', 'tot');
   const anos = [a - 2, a - 1, a].filter(temAno);
-  const g = grafico({ labels: MES, series: [{ nome: 'Orçado ' + a, tipo: 'bar', cor: COR.metaO, vals: serie(a, K.REC, 'P') }, { nome: 'Real ' + a, tipo: 'bar', cor: COR.a, vals: serie(a, K.REC, 'R').map((v, i) => (i > m ? null : v)) }, ...anos.filter(y => y < a).map(y => ({ nome: 'Real ' + y, tipo: 'line', cor: y === a - 1 ? COR.a1 : '#c9a227', trac: y === a - 2, vals: serie(y, K.REC, 'R') }))], w: 640, h: 230 });
+  const g = grafico({ labels: MES, series: [{ nome: 'Orçado ' + a, tipo: 'bar', cor: COR.metaO, semRot: true, vals: serie(a, K.REC, 'P') }, { nome: 'Real ' + a, tipo: 'bar', cor: COR.a, vals: serie(a, K.REC, 'R').map((v, i) => (i > m ? null : v)) }, ...anos.filter(y => y < a).map(y => ({ nome: 'Real ' + y, tipo: 'line', cor: y === a - 1 ? COR.a1 : COR.a24, trac: y === a - 2, semRot: y === a - 2, vals: serie(y, K.REC, 'R').map((v, i) => (temMes(y, i) ? v : null)) }))], w: 640, h: 230 });
   const corpo = `<table class="t">${cabComp()}${linhas}</table><div class="row f1"><div class="col">${g}</div><div class="col f1">${iaBox('RECEITA_CAIXA', 3, 'Receita no caixa · Análise KND')}</div></div>`;
   return slide('rec-centros', '2. Desempenho financeiro', 'Receita no Caixa por Centro de Resultado', 'Recebimentos (Treasy) · orçado × realizado × anos anteriores', corpo);
 }
@@ -779,19 +820,21 @@ function sGrupo(G) {
   const a = ST.ano, m = ST.mes; if (!temAno(a)) return '';
   const ks = G.keys.filter(k => relevante(k)); if (!ks.length) return '';
   let linhas = '', nl = 0;
-  ks.forEach(k => { linhas += linhaComp(k, rotulo(k), 'sub', true); nl++; filhos(k).forEach(([c, l]) => { if (contaVisivel(c)) { linhas += linhaComp(c, l, '', true); nl++; } }); });
-  if (ks.length > 1) linhas += linhaComp(ks, 'Total do grupo', 'tot', true);
-  const sMes = y => MES.map((_, i) => soma(ks.map(k => vm(y, k, 'R', i)))), sP = MES.map((_, i) => soma(ks.map(k => vm(a, k, 'P', i))));
-  const g = grafico({ labels: MES, series: [{ nome: 'Orçado', tipo: 'bar', cor: COR.metaO, vals: sP }, { nome: 'Real ' + a, tipo: 'bar', cor: COR.a, vals: sMes(a).map((v, i) => (i > m ? null : v)) }, { nome: '' + (a - 1), tipo: 'line', cor: COR.a1, vals: sMes(a - 1) }, ...(temAno(a - 2) ? [{ nome: '' + (a - 2), tipo: 'line', cor: '#c9a227', trac: true, vals: sMes(a - 2) }] : [])], w: 380, h: 175 });
+  ks.forEach(k => { linhas += linhaComp(k, rotulo(k), 'sub'); nl++; filhos(k).forEach(([c, l]) => { if (contaVisivel(c)) { linhas += linhaComp(c, l); nl++; } }); });
+  if (ks.length > 1) { linhas += linhaComp(ks, 'Total do grupo', 'tot'); nl++; }
+  const sMes = y => MES.map((_, i) => (temMes(y, i) ? soma(ks.map(k => vm(y, k, 'R', i))) : null)), sP = MES.map((_, i) => soma(ks.map(k => vm(a, k, 'P', i))));
+  const graf = (w, h) => grafico({ labels: MES, series: [{ nome: 'Orçado', tipo: 'bar', cor: COR.metaO, semRot: true, vals: sP }, { nome: 'Real ' + a, tipo: 'bar', cor: COR.a, vals: sMes(a).map((v, i) => (i > m ? null : v)) }, { nome: '' + (a - 1), tipo: 'line', cor: COR.a1, vals: sMes(a - 1) }, ...(temAno(a - 2) ? [{ nome: '' + (a - 2), tipo: 'line', cor: COR.a24, trac: true, semRot: true, vals: sMes(a - 2) }] : [])], w, h });
   const T = (y, t, f) => soma(ks.map(k => f(y, k, t, m)));
   const ar = T(a, 'R', va), ap = T(a, 'P', va), a25 = T(a - 1, 'R', va), mr = T(a, 'R', vm), mp = T(a, 'P', vm);
   let manch;
   if (G.id === 'fin') { const df = va(a, 'DESPESAS FINANCEIRAS', 'R', m), rf = -va(a, 'RECEITAS FINANCEIRAS', 'R', m), rf5 = -va(a - 1, 'RECEITAS FINANCEIRAS', 'R', m); manch = `Receitas financeiras de ${R(rf)} e despesas financeiras de ${R(df)} no acumulado · resultado financeiro líquido de ${R(rf - df)} (${a - 1}: receitas de ${R(rf5)})`; }
   else manch = `${esc(G.titulo.split(' · ')[0])}: ${R(mr)} no mês (${P(dp(mr, mp))} vs orçado) · acumulado de ${R(ar)} (${P(dp(ar, ap))} vs orçado; ${P(dp(ar, a25))} vs ${a - 1})`;
-  const cls = nl > 24 ? 'xs' : nl > 16 ? 'sm' : '';
-  const corpo = `<div class="manch" style="font-size:14px">${E('g-' + G.id, manch, 'div')}</div><div class="row f1"><div class="col" style="flex:none"><table class="t ${cls}">${cabComp(true)}${linhas}</table></div>
-   <div class="col f1" style="min-width:330px">${g}<div><div class="h4">Destaques automáticos</div><ul class="auto">${destaques(ks)}</ul></div>${iaBox(G.marca, 3)}</div></div>`;
-  return slide('g-' + G.id, '2. Desempenho financeiro', G.titulo, `Orçado × Realizado × Histórico · ${mesTxt()}`, corpo);
+  const sub = `Orçado × Realizado × Histórico · ${mesTxt()}`, man = `<div class="manch" style="font-size:14px">${E('g-' + G.id, manch, 'div')}</div>`;
+  const leitura = (w, h) => `<div class="row f1" style="align-items:flex-start"><div class="col" style="flex:none">${graf(w, h)}</div><div class="col f1"><div><div class="h4">Destaques automáticos</div><ul class="auto">${destaques(ks)}</ul></div>${iaBox(G.marca, 3)}</div></div>`;
+  if (nl <= 15) return slide('g-' + G.id, '2. Desempenho financeiro', G.titulo, sub, `${man}<table class="t ${nl > 11 ? 'sm' : ''}">${cabComp()}${linhas}</table>${leitura(780, nl > 11 ? 200 : 250)}`);
+  const cls = nl > 24 ? 'xs' : nl > 18 ? 'sm' : '';
+  return slide('g-' + G.id, '2. Desempenho financeiro', G.titulo, sub, `${man}<table class="t ${cls}">${cabComp()}${linhas}</table>`)
+    + slide('g-' + G.id + '-g', '2. Desempenho financeiro', G.titulo + ' · evolução e leitura', sub, `${man}${leitura(780, 420)}`);
 }
 // ---------------------------------------------------------------- contábil, contratos, KPIs, foco, fim
 function sImagem(id, sec, tit, alvo, txt) { return slide(id, sec, tit, '', ST.img[alvo] ? `<div class="imgfull"><img src="${ST.img[alvo]}" alt=""></div>` : pendente('Aguardando o arquivo da contabilidade', txt)); }
@@ -821,7 +864,6 @@ function pendencias() {
   if (!ST.inad) p.push('Inadimplência do mês não carregada.');
   if (!ST.img.contabil) p.push('DRE contábil não carregada.'); if (!ST.img.balanco) p.push('Balanço patrimonial não carregado.'); if (!ST.img.contratos) p.push('Vencimento dos contratos não carregado.');
   if (ST.fat) ST.fat.dif.forEach(d => p.push(d));
-  if (ST.bancos && ST.bancos[a] && temAno(a)) { for (let i = 0; i <= ST.mes; i++) { const b = ST.bancos[a][i]; if (!b) continue; const d = vm(a, K.RES, 'R', i) - (b.fim - b.ini); if (Math.abs(d) >= 1) p.push(`Conciliação ${MES[i]}/${a}: Treasy e bancos diferem em ${R(d, true)}.`); } }
   return p;
 }
 function pacote() {
@@ -896,7 +938,7 @@ function listar() {
 function render() {
   if (ST.ano == null) return;
   const h = sCapa() + sPauta() + sOrdem() + sResumo() + sOPR() + sFatConsolidado() + sFatUnidades() + UNID.map(([u, n], i) => sFatUnidade(u, n, i)).join('') + sEstoque() + sInad()
-    + sSaldos() + sCaixaAnos() + sConciliacao() + sDRE() + sCascata() + sReceitaCentros() + sMapaDespesas() + GRUPOS.map(sGrupo).join('')
+    + sSaldos() + sCaixaAnos() + sDRE() + sCascata() + sReceitaCentros() + GRUPOS.map(sGrupo).join('')
     + sImagem('contabil', '4. Resultado contábil', 'Demonstrativo do Resultado do Exercício · Grupo World', 'contabil', 'Solte o print (PNG/JPG) da DRE contábil com "DRE" no nome do arquivo.')
     + sImagem('balanco', '4. Resultado contábil', 'Balanço Patrimonial · Grupo World', 'balanco', 'Solte o print do balanço com "Balanço" no nome do arquivo.')
     + sImagem('contratos', '4. Resultado contábil', 'Contratos · Vencimentos', 'contratos', 'Solte o print do controle de vencimento com "Contratos" no nome do arquivo.')
