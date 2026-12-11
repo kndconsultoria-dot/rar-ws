@@ -75,7 +75,7 @@ table.t tr.fut td{color:#a3abbb}
 table.t td.bl,table.t th.bl{border-left:2px solid #c9d2e4}
 table.t td.l{max-width:330px;overflow:hidden;text-overflow:ellipsis}
 table.t.sm{font-size:10.5px}table.t.sm td{padding:2px 5px}table.t.sm th{padding:3px 5px}
-table.t.dre tr.sub td{background:#eef2f9}table.t.dre tr.tot td{background:#dfe7f4}
+table.t.dre tr.sub td{background:#eef2f9}table.t td.av,table.t th.av{color:#7b8496;font-size:.9em}table.t.dre tr.tot td{background:#dfe7f4}
 table.t.xs{font-size:9.6px}table.t.xs td{padding:1px 4px}table.t.xs th{padding:2px 4px}
 table.t td.l{max-width:300px}
 .pos{color:var(--pos)}.neg{color:var(--neg)}.neu{color:var(--neu)}
@@ -89,6 +89,9 @@ table.t td.l{max-width:300px}
 .kpi .kl{font-size:11.5px;color:var(--sub);line-height:1.5}
 .kpi .kl b{font-weight:700}
 .kpi.mini .kv{font-size:18px}
+.card{border:1px solid var(--linha);border-radius:10px;padding:8px 10px;background:#fff;min-width:0}
+.minis{display:grid;gap:8px}.mini{border:1px solid var(--linha);border-radius:10px;padding:6px 8px;min-width:0}.mini .mt{font-size:11.5px;font-weight:700;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card svg,.mini svg{max-width:100%;height:auto;display:block}
 .kpi.cx{padding:14px 16px}.kpi.cx.atual{border:2px solid var(--navy);background:#f5f8fd}
 .cxl{display:flex;align-items:center;gap:10px;margin:8px 0}.cxl small{display:block;font-size:11px;color:var(--sub);white-space:nowrap}.cxl b{font-size:19px;color:var(--navy);white-space:nowrap}.cxl .seta{font-size:22px;color:#9aa3b5}
 .cxv{font-size:17px;font-weight:800;margin-bottom:2px}
@@ -610,68 +613,100 @@ function sOPR() {
   return slide('opr', 'Abertura', 'OPR · Objetivos e Resultados', `YTD ${MES[0]}–${MES[ST.mes]} · ${ST.ano} × ${ST.ano - 1} × orçamento`, corpo);
 }
 
+// ---------------------------------------------------------------- componentes de comparação (padrão Biofarm)
+// Duas leituras separadas: (1) orçado × realizado do ano atual; (2) ano a ano, acumulado do mesmo período, com a variação entre os anos
+const ANOS3 = () => [ST.ano - 2, ST.ano - 1, ST.ano];
+const corAno = y => (y === ST.ano ? '#0b2559' : y === ST.ano - 1 ? '#7f96c2' : '#c6d0e1');
+const COR_ORC = '#b9dc9d', COR_REAL = '#0b2559';
+function anual(items, o = {}) { // barras por ano (ou orçado/realizado/diferença), valor em cima, % de variação entre as barras
+  const W = o.w || 420, H = o.h || 260, padT = o.var === false ? 22 : 42, padX = 18, temSub = items.some(i => i.sub), temNeg = items.some(i => i.value < 0);
+  const padB = (temSub ? 44 : 26) + (temNeg ? 18 : 0), vals = items.map(i => i.value);
+  const maxP = Math.max(0, ...vals) * 1.08, maxN = Math.max(0, ...vals.map(v => -v)) * 1.08, span = maxP + maxN || 1;
+  const plotH = H - padT - padB, y0 = padT + maxP / span * plotH, n = items.length, slot = (W - padX * 2) / n, bw = Math.min(o.bw || 78, slot * 0.55);
+  let g = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Segoe UI,Arial"><line x1="${padX}" x2="${W - padX}" y1="${y0}" y2="${y0}" stroke="#9aa3b5"/>`;
+  items.forEach((it, i) => {
+    const cx = padX + slot * (i + 0.5), h = Math.abs(it.value) / span * plotH, up = it.value >= 0, y = up ? y0 - h : y0;
+    g += `<rect x="${cx - bw / 2}" y="${y}" width="${bw}" height="${Math.max(1, h)}" rx="4" fill="${it.color}"/>`;
+    g += `<text x="${cx}" y="${up ? y - 6 : y + h + 14}" text-anchor="middle" font-size="${o.fs || 13}" font-weight="800" fill="${it.value < 0 ? '#c62f3b' : '#1d2433'}">${curto(it.value)}</text>`;
+    const xl = H - padB + (temNeg ? 18 : 0) + 17;
+    g += `<text x="${cx}" y="${xl}" text-anchor="middle" font-size="12" font-weight="700" fill="#3a4357">${esc(it.label)}</text>`;
+    if (it.sub) g += `<text x="${cx}" y="${xl + 16}" text-anchor="middle" font-size="10.5" fill="#7b8496">${esc(it.sub)}</text>`;
+    if (i > 0 && o.var !== false) { const p = dp(it.value, items[i - 1].value); if (p != null) { const px = padX + slot * i, bom = o.menorMelhor ? p <= 0 : p >= 0, c = bom ? '#1f8a4c' : '#c62f3b';
+      g += `<rect x="${px - 30}" y="6" width="60" height="21" rx="10.5" fill="#fff" stroke="${c}"/><text x="${px}" y="21" text-anchor="middle" font-size="11" font-weight="700" fill="${c}">${P(p)}</text>`; } }
+  });
+  return g + '</svg>';
+}
+const itensAnos = (fn, sub) => ANOS3().filter(y => fn(y) != null).map(y => ({ label: String(y), value: fn(y), color: corAno(y), sub: sub ? sub(y) : '' }));
+function grafOR(orc, real, w = 760, h = 250, nomeO = 'Orçado') { const m = ST.mes; return grafico({ labels: MES.slice(0, m + 1), series: [{ nome: nomeO, tipo: 'bar', cor: COR_ORC, semRot: true, vals: orc.slice(0, m + 1) }, { nome: 'Realizado ' + ST.ano, tipo: 'bar', cor: COR_REAL, vals: real.slice(0, m + 1) }], w, h }); }
+function acumOR(o, r, menorMelhor, w = 360, h = 250, nomeO = 'Orçado') {
+  const d = r - o, fav = menorMelhor ? d <= 0 : d >= 0, nd = fav ? (menorMelhor ? 'Economia' : 'Acima') : (menorMelhor ? 'Estouro' : 'Abaixo');
+  return anual([{ label: nomeO, value: o, color: COR_ORC }, { label: 'Realizado', value: r, color: COR_REAL }, { label: nd, value: d, color: fav ? '#6fb33f' : '#e0737c', sub: P(dp(r, o)) }], { var: false, w, h });
+}
+function minisAnos(itens, mm, w = 230, h = 220) { // um mini gráfico de 3 anos por item
+  return `<div class="minis" style="grid-template-columns:repeat(${Math.min(itens.length, 4)},1fr)">${itens.map(it => `<div class="mini"><div class="mt" title="${esc(it.nome)}">${esc(it.nome)}</div>${anual(itensAnos(it.fn, it.sub), { w, h, menorMelhor: mm, fs: 11, bw: 46 })}</div>`).join('')}</div>`;
+}
+const recYTD = y => va(y, K.REC, 'R', ST.mes);
+const avRec = (v, y) => { const r = recYTD(y); return r ? P(v / r, false) : '–'; };
 // ---------------------------------------------------------------- faturamento
 const COR = { a: '#0b2559', a1: '#7f96c2', a2: '#c3cfe4', meta: '#6fb33f', metaO: '#b9dc9d', a24: '#c9a227' };
-function fatTabela(Lh, a, m, cls = '') {
-  const r = Lh.real[a] || [], g = Lh.metaG[a] || [], mo = Lh.meta[a] || [], p1 = Lh.real[a - 1] || [], p2 = Lh.real[a - 2];
-  let h = `<table class="t ${cls}"><tr><th class="l">Mês</th>${p2 ? `<th>Real ${a - 2}</th>` : ''}<th>Real ${a - 1}</th><th>Meta ${a}</th><th>Meta revisada</th><th>Real ${a}</th><th class="bl">Dif. (R$)</th><th>Real × meta</th><th>× ${a - 1}</th></tr>`;
-  for (let i = 0; i < 12; i++) {
-    const fut = i > m; h += `<tr class="${fut ? 'fut' : ''}${i === m ? ' sub' : ''}"><td class="l">${MESN[i]}</td>${p2 ? `<td>${N(p2[i])}</td>` : ''}<td>${N(p1[i])}</td><td>${N(mo[i])}</td><td>${N(g[i])}</td><td><b>${fut ? '' : N(r[i])}</b></td><td class="bl">${fut ? '' : N(r[i] - g[i])}</td><td>${fut ? '' : cp(dp(r[i], g[i]), true)}</td><td>${fut ? '' : cp(dp(r[i], p1[i]), true)}</td></tr>`;
-  }
-  const A = x => acum(x || [], m), T = x => soma(x || []);
-  h += `<tr class="tot"><td class="l">Acumulado ${MES[m]}</td>${p2 ? `<td>${N(A(p2))}</td>` : ''}<td>${N(A(p1))}</td><td>${N(A(mo))}</td><td>${N(A(g))}</td><td>${N(A(r))}</td><td class="bl">${N(A(r) - A(g))}</td><td>${cp(dp(A(r), A(g)), true)}</td><td>${cp(dp(A(r), A(p1)), true)}</td></tr>`;
-  h += `<tr class="tot"><td class="l">Total do ano</td>${p2 ? `<td>${N(T(p2))}</td>` : ''}<td>${N(T(p1))}</td><td>${N(T(mo))}</td><td>${N(T(g))}</td><td>${N(A(r))}</td><td class="bl">${N(A(r) - T(g))}</td><td>${P(T(g) ? A(r) / T(g) : null, false)} da meta</td><td></td></tr>`;
-  return h + '</table>';
+const UNID = [['CONTRATO FIXO', 'Contrato Fixo'], ['SERVICOS', 'Serviços'], ['PROJETOS', 'Projetos'], ['PRODUTOS', 'Produtos'], ['MAQUINAS', 'Máquinas e Peças']];
+function unidade(u) { const U = ST.fat && ST.fat.unid[u]; if (!U) return null; const ks = Object.keys(U); const c = ks.find(k => /CONSOLIDADO/.test(k)) || (ks.length === 1 ? ks[0] : null); return { cons: c ? U[c] : null, linhas: ks.filter(k => k !== c && U[k].real[ST.fat.ano]).map(k => U[k]) }; }
+function nomeProduto(n) { return n.replace(/\s+/g, ' ').trim().toLowerCase().replace(/(^|[\s(/-])\S/g, c => c.toUpperCase()); }
+const fatYTD = (Lh, y) => (Lh.real[y] ? acum(Lh.real[y], ST.mes) : null);
+function fatTabH(Lh) { // meses nas colunas: meta revisada, realizado, diferença e atingimento
+  const a = ST.ano, m = ST.mes, g = Lh.metaG[a] || [], r = Lh.real[a] || [], ms = MES.slice(0, m + 1);
+  const cel = f => ms.map((_, i) => `<td>${f(i)}</td>`).join('');
+  return `<table class="t xs" style="width:100%"><tr><th class="l">${a}</th>${ms.map(x => `<th>${x}</th>`).join('')}<th class="bl">Acum.</th></tr>
+   <tr><td class="l">Meta revisada</td>${cel(i => N(g[i]))}<td class="bl">${N(acum(g, m))}</td></tr>
+   <tr class="sub"><td class="l">Realizado</td>${cel(i => N(r[i]))}<td class="bl">${N(acum(r, m))}</td></tr>
+   <tr><td class="l">Diferença</td>${cel(i => `<span class="${r[i] - g[i] < 0 ? 'neg' : 'pos'}">${N(r[i] - g[i])}</span>`)}<td class="bl">${N(acum(r, m) - acum(g, m))}</td></tr>
+   <tr><td class="l">Atingimento</td>${cel(i => (g[i] ? P(r[i] / g[i], false) : '–'))}<td class="bl"><b>${acum(g, m) ? P(acum(r, m) / acum(g, m), false) : '–'}</b></td></tr></table>`;
 }
-function fatGrafico(Lh, a, m, w = 540, h = 230) {
-  const lab = MES.map(x => x), r = (Lh.real[a] || []).map((v, i) => (i > m ? null : v));
-  const s = [{ nome: 'Meta revisada', tipo: 'bar', cor: COR.metaO, semRot: true, vals: Lh.metaG[a] || [] }, { nome: 'Real ' + a, tipo: 'bar', cor: COR.a, vals: r }, { nome: 'Real ' + (a - 1), tipo: 'line', cor: COR.a1, vals: Lh.real[a - 1] || [] }];
-  if (Lh.real[a - 2]) s.push({ nome: 'Real ' + (a - 2), tipo: 'line', cor: '#c9a227', trac: true, vals: Lh.real[a - 2] });
-  return grafico({ labels: lab, series: s, w, h });
+function fatManchete(Lh, nome) {
+  const a = ST.ano, m = ST.mes, ra = acum(Lh.real[a], m), ga = acum(Lh.metaG[a], m), d = dp(ra, ga), p1 = fatYTD(Lh, a - 1);
+  return `${nome}: ${R(ra)} no acumulado até ${MES[m]} · <span class="${tom(d, true)}">${P(d)} vs meta revisada</span>${p1 != null ? ` · ${P(dp(ra, p1))} vs ${a - 1} no mesmo período` : ''}`;
 }
-function fatManchete(Lh, a, m, nome) {
-  const ra = acum(Lh.real[a], m), ga = acum(Lh.metaG[a], m), p1 = acum(Lh.real[a - 1] || [], m), p2 = Lh.real[a - 2] ? acum(Lh.real[a - 2], m) : null, d = dp(ra, ga);
-  return `${nome}: ${R(ra)} no acumulado até ${MES[m]} · <span class="${tom(d, true)}">${P(d)} vs meta revisada</span> · ${P(dp(ra, p1))} vs ${a - 1}${p2 ? ' · ' + P(dp(ra, p2)) + ' vs ' + (a - 2) : ''}`;
+function fatCorpo(Lh, chave, extra = '') { // slide-padrão: orçado × realizado em cima; tabela do mês e ano a ano embaixo
+  const a = ST.ano, m = ST.mes;
+  return `<div class="manch">${E(chave, fatManchete(Lh, ''), 'div')}</div>
+   <div class="row"><div class="card f2"><div class="h4">Mês a mês · meta revisada × realizado ${a}</div>${grafOR(Lh.metaG[a] || [], Lh.real[a] || [], 760, 240, 'Meta revisada')}</div>
+    <div class="card f1"><div class="h4">Acumulado até ${MES[m]}</div>${acumOR(acum(Lh.metaG[a], m), acum(Lh.real[a], m), false, 380, 240, 'Meta rev.')}</div></div>
+   <div class="row f1"><div class="col f1" style="min-width:0">${fatTabH(Lh)}${extra}</div>
+    <div class="card" style="flex:none;width:360px"><div class="h4">Ano a ano · acumulado jan–${MES[m]}</div>${anual(itensAnos(y => fatYTD(Lh, y)), { w: 340, h: 210 })}</div></div>`;
 }
 function sFatConsolidado() {
   const F = ST.fat; if (!F || !F.unid.CONSOLIDADO) return slide('fat', '1. Faturamento', 'Faturamento · Orçado × Realizado', '', pendente('Faltou a planilha de faturamento', 'Solte o arquivo "Orçado x Realizado ' + ST.ano + '" (e o de ' + (ST.ano - 1) + ' para trazer ' + (ST.ano - 2) + ').'));
-  const a = ST.ano, m = ST.mes, T = Object.values(F.unid.CONSOLIDADO)[0];
-  const corpo = `<div class="manch">${E('fat-m', fatManchete(T, a, m, 'Faturamento total'), 'div')}</div><div class="row f1"><div class="col" style="flex:none">${fatTabela(T, a, m, 'lg')}</div><div class="col f1">${fatGrafico(T, a, m, 520, 270)}${iaBox('FATURAMENTO', 4)}</div></div>`;
-  return slide('fat', '1. Faturamento', `Faturamento · Orçado × Realizado · ${mesTxt()}`, 'Competência (notas emitidas) · base meta gerencial revisada ' + a, corpo);
+  const T = Object.values(F.unid.CONSOLIDADO)[0];
+  return slide('fat', '1. Faturamento', `Faturamento Total · ${mesTxt()}`, 'Competência (notas emitidas) · meta gerencial revisada', fatCorpo(T, 'fat-m', `<div style="margin-top:8px">${iaBox('FATURAMENTO', 3)}</div>`).replace('<div class="manch"><div', '<div class="manch"><div').replace(fatManchete(T, ''), fatManchete(T, 'Faturamento total')));
 }
-const UNID = [['CONTRATO FIXO', 'Contrato Fixo'], ['SERVICOS', 'Serviços'], ['PROJETOS', 'Projetos'], ['PRODUTOS', 'Produtos'], ['MAQUINAS', 'Máquinas e Peças']];
-function unidade(u) { const U = ST.fat && ST.fat.unid[u]; if (!U) return null; const ks = Object.keys(U); const c = ks.find(k => /CONSOLIDADO/.test(k)) || (ks.length === 1 ? ks[0] : null); return { cons: c ? U[c] : null, linhas: ks.filter(k => k !== c && U[k].real[ST.fat.ano]).map(k => U[k]) }; }
 function sFatUnidades() {
-  const F = ST.fat; if (!F) return '';
-  const a = ST.ano, m = ST.mes; let rows = '', bars = [];
-  const lin = (nome, Lh, tot) => { const rm = Lh.real[a][m], gm = Lh.metaG[a][m], ra = acum(Lh.real[a], m), ga = acum(Lh.metaG[a], m), p1 = acum(Lh.real[a - 1] || [], m), p2 = Lh.real[a - 2] ? acum(Lh.real[a - 2], m) : null;
-    if (!tot) bars.push({ nome, v: ga ? ra / ga : null });
-    return `<tr class="${tot ? 'tot' : ''}"><td class="l">${nome}</td><td>${N(gm)}</td><td>${N(rm)}</td><td>${cp(dp(rm, gm), true)}</td><td class="bl">${N(ga)}</td><td><b>${N(ra)}</b></td><td>${cp(dp(ra, ga), true)}</td><td class="bl">${N(p1)}</td><td>${cp(dp(ra, p1), true)}</td>${F.unid.CONSOLIDADO && Object.values(F.unid.CONSOLIDADO)[0].real[a - 2] ? `<td class="bl">${p2 == null ? '–' : N(p2)}</td><td>${p2 == null ? '–' : cp(dp(ra, p2), true)}</td>` : ''}</tr>`; };
-  for (const [u, nome] of UNID) { const x = unidade(u); if (x && x.cons) rows += lin(nome, x.cons); }
-  if (F.unid.CONSOLIDADO) rows += lin('Total', Object.values(F.unid.CONSOLIDADO)[0], true);
-  const tem24 = F.unid.CONSOLIDADO && Object.values(F.unid.CONSOLIDADO)[0].real[a - 2];
-  const corpo = `<table class="t"><tr><th class="l" rowspan="2">Unidade de negócio</th><th class="gp" colspan="3">${MESN[m]}</th><th class="gp" colspan="3">Acumulado até ${MES[m]}</th><th class="gp" colspan="2">${a - 1} (mesmo período)</th>${tem24 ? `<th class="gp" colspan="2">${a - 2} (mesmo período)</th>` : ''}</tr>
-   <tr><th>Meta rev.</th><th>Real</th><th>%</th><th class="bl">Meta rev.</th><th>Real</th><th>%</th><th class="bl">Real</th><th>${a} × ${a - 1}</th>${tem24 ? `<th class="bl">Real</th><th>${a} × ${a - 2}</th>` : ''}</tr>${rows}</table>
-   <div class="row f1"><div class="col" style="width:470px"><div class="h4">Atingimento da meta revisada no acumulado</div>${barrasH(bars, 460, 190)}</div><div class="col f1">${iaBox('UNIDADES', 4)}</div></div>`;
-  return slide('fat-un', '1. Faturamento', 'Faturamento por Unidade de Negócio', `Mês, acumulado e comparativo ${a - 2}–${a - 1}–${a}`, corpo);
+  const F = ST.fat; if (!F) return ''; const a = ST.ano, m = ST.mes, us = UNID.map(([u, n]) => [unidade(u), n]).filter(([x]) => x && x.cons);
+  const bars = us.map(([x, n]) => ({ nome: n, v: acum(x.cons.metaG[a], m) ? acum(x.cons.real[a], m) / acum(x.cons.metaG[a], m) : null }));
+  const linhas = us.map(([x, n]) => { const L = x.cons, rm = L.real[a][m], gm = L.metaG[a][m], ra = acum(L.real[a], m), ga = acum(L.metaG[a], m);
+    return `<tr><td class="l">${n}</td><td>${N(gm)}</td><td>${N(rm)}</td><td>${cp(dp(rm, gm), true)}</td><td class="bl">${N(ga)}</td><td><b>${N(ra)}</b></td><td>${cp(dp(ra, ga), true)}</td><td>${N(ra - ga)}</td></tr>`; }).join('');
+  const T = Object.values(F.unid.CONSOLIDADO)[0], tl = `<tr class="tot"><td class="l">Total</td><td>${N(T.metaG[a][m])}</td><td>${N(T.real[a][m])}</td><td>${cp(dp(T.real[a][m], T.metaG[a][m]), true)}</td><td class="bl">${N(acum(T.metaG[a], m))}</td><td>${N(acum(T.real[a], m))}</td><td>${cp(dp(acum(T.real[a], m), acum(T.metaG[a], m)), true)}</td><td>${N(acum(T.real[a], m) - acum(T.metaG[a], m))}</td></tr>`;
+  const s1 = slide('fat-un', '1. Faturamento', 'Faturamento por Unidade · Meta Revisada × Realizado', `${mesTxt()} e acumulado ${a}`,
+    `<table class="t lg"><tr><th class="l" rowspan="2">Unidade de negócio</th><th class="gp" colspan="3">${MESN[m]}</th><th class="gp" colspan="4">Acumulado até ${MES[m]}</th></tr><tr><th>Meta rev.</th><th>Real</th><th>%</th><th class="bl">Meta rev.</th><th>Real</th><th>%</th><th>Diferença</th></tr>${linhas}${tl}</table>
+     <div class="row f1"><div class="col" style="width:520px"><div class="h4">Atingimento da meta revisada no acumulado</div>${barrasH(bars, 500, 200)}</div><div class="col f1">${iaBox('UNIDADES', 4)}</div></div>`);
+  const s2 = slide('fat-anos', '1. Faturamento', `Faturamento · Ano a Ano (jan–${MES[m]})`, `Acumulado do mesmo período em ${ANOS3().join(', ')}`,
+    `<div class="row"><div class="card" style="width:400px;flex:none"><div class="h4">Total</div>${anual(itensAnos(y => fatYTD(T, y)), { w: 380, h: 520 })}</div>
+     <div class="col f1">${minisAnos(us.slice(0, 3).map(([x, n]) => ({ nome: n, fn: y => fatYTD(x.cons, y) })), false, 260, 250)}${minisAnos(us.slice(3).map(([x, n]) => ({ nome: n, fn: y => fatYTD(x.cons, y) })), false, 260, 250)}</div></div>`);
+  return s1 + s2;
 }
 function sFatUnidade(u, nome, i) {
   const x = unidade(u); if (!x || !x.cons) return '';
-  const a = ST.ano, m = ST.mes; let sub = '';
-  if (x.linhas.length) {
-    sub = `<div class="h4">Produtos · acumulado até ${MES[m]}</div><table class="t sm"><tr><th class="l">Produto</th><th>Meta rev.</th><th>Real ${a}</th><th>%</th><th>Real ${a - 1}</th><th>× ${a - 1}</th>${x.cons.real[a - 2] ? `<th>Real ${a - 2}</th>` : ''}</tr>` +
-      x.linhas.map(l => { const ra = acum(l.real[a] || [], m), ga = acum(l.metaG[a] || [], m), p1 = acum(l.real[a - 1] || [], m); return `<tr><td class="l">${esc(l.nome)}</td><td>${N(ga)}</td><td><b>${N(ra)}</b></td><td>${cp(dp(ra, ga), true)}</td><td>${N(p1)}</td><td>${cp(dp(ra, p1), true)}</td>${x.cons.real[a - 2] ? `<td>${l.real[a - 2] ? N(acum(l.real[a - 2], m)) : '–'}</td>` : ''}</tr>`; }).join('') + '</table>';
-  }
-  const corpo = `<div class="manch">${E('fu-m' + i, fatManchete(x.cons, a, m, nome), 'div')}</div><div class="row f1"><div class="col" style="flex:none">${fatTabela(x.cons, a, m, x.linhas.length ? 'sm' : '')}</div><div class="col f1">${fatGrafico(x.cons, a, m, 560, x.linhas.length ? 230 : 300)}${sub}${x.linhas.length ? '' : iaBox('UNIDADES', 2)}</div></div>`;
-  return slide('fat-u' + i, '1. Faturamento', `Faturamento · ${nome}${x.linhas.length ? ' · consolidado' : ''}`, `Orçado × Realizado · ${mesTxt()}`, corpo)
+  const a = ST.ano, m = ST.mes;
+  let extra = '';
+  if (x.linhas.length) extra = `<div class="row" style="margin-top:6px"><div class="col f1"><div class="h4">Atingimento por produto · acumulado</div>${barrasH(x.linhas.map(l => ({ nome: nomeProduto(l.nome), v: acum(l.metaG[a] || [], m) ? acum(l.real[a], m) / acum(l.metaG[a], m) : null })), 640, 30 + 26 * x.linhas.length)}</div></div>`;
+  const corpo = fatCorpo(x.cons, 'fu-m' + i, extra).replace(fatManchete(x.cons, ''), fatManchete(x.cons, nome));
+  return slide('fat-u' + i, '1. Faturamento', `Faturamento · ${nome}${x.linhas.length ? ' · consolidado' : ''}`, `Meta revisada × realizado e ano a ano · ${mesTxt()}`, corpo)
     + x.linhas.map((l, j) => sFatProduto(l, nome, i + '-' + j)).join('');
 }
-function nomeProduto(n) { return n.replace(/\s+/g, ' ').trim().toLowerCase().replace(/(^|[\s(/-])\S/g, c => c.toUpperCase()); }
 function sFatProduto(l, unid, id) {
-  const a = ST.ano, m = ST.mes, nm = nomeProduto(l.nome);
-  const corpo = `<div class="manch">${E('fp-m' + id, fatManchete(l, a, m, nm), 'div')}</div><div class="row f1"><div class="col" style="flex:none">${fatTabela(l, a, m, '')}</div><div class="col f1">${fatGrafico(l, a, m, 600, 400)}</div></div>`;
-  return slide('fat-p' + id, '1. Faturamento', `Faturamento · ${unid} · ${nm}`, `Orçado × Realizado por produto · ${mesTxt()}`, corpo);
+  const nm = nomeProduto(l.nome);
+  return slide('fat-p' + id, '1. Faturamento', `Faturamento · ${unid} · ${nm}`, `Meta revisada × realizado e ano a ano · ${mesTxt()}`, fatCorpo(l, 'fp-m' + id).replace(fatManchete(l, ''), fatManchete(l, nm)));
 }
+
 // ---------------------------------------------------------------- estoque, inadimplência
 function sEstoque() {
   const a = ST.ano, m = ST.mes, S = ST.estoque;
@@ -712,17 +747,17 @@ function sSaldos() {
 }
 function sCaixaAnos() {
   const a = ST.ano, m = ST.mes, B = ST.bancos; if (!B || !B[a]) return '';
-  const anos = [a - 2, a - 1, a].filter(y => B[y]); const cor = { [a]: COR.a, [a - 1]: COR.a1, [a - 2]: COR.a24 };
-  const vari = y => MES.map((_, i) => (B[y][i] && B[y][i].tem && !(y === a && i > m) ? B[y][i].fim - B[y][i].ini : null));
-  const sald = y => MES.map((_, i) => (B[y][i] && B[y][i].tem && !(y === a && i > m) ? B[y][i].fim : null));
-  const g1 = grafico({ labels: MES, series: anos.map(y => ({ nome: String(y), tipo: 'bar', cor: cor[y], corRot: y === a ? COR.a : '#5b6478', vals: vari(y) })), w: 620, h: 340, fs: 8.5 });
-  const g2 = grafico({ labels: MES, series: anos.map(y => ({ nome: String(y), tipo: 'line', cor: cor[y], trac: y === a - 2, semRot: y !== a, vals: sald(y) })), w: 600, h: 340 });
-  const blocos = anos.map(y => { const i0 = B[y][0] ? B[y][0].ini : 0, f = B[y][m] ? B[y][m].fim : 0, v = f - i0, vv = vari(y).slice(0, m + 1).filter(x => x != null);
+  const anos = ANOS3().filter(y => B[y] && B[y][m]);
+  const vAno = y => B[y][m].fim - (B[y][0] ? B[y][0].ini : 0);
+  const vm26 = MES.slice(0, m + 1).map((_, i) => (B[a][i] ? B[a][i].fim - B[a][i].ini : null));
+  const g26 = grafico({ labels: MES.slice(0, m + 1), series: [{ nome: 'Variação de caixa no mês · ' + a, tipo: 'bar', cor: COR_REAL, vals: vm26 }, { nome: 'Saldo no fim do mês', tipo: 'line', cor: '#6fb33f', vals: MES.slice(0, m + 1).map((_, i) => (B[a][i] ? B[a][i].fim : null)) }], w: 780, h: 290 });
+  const blocos = anos.map(y => { const i0 = B[y][0] ? B[y][0].ini : 0, f = B[y][m].fim, v = f - i0;
     return `<div class="kpi cx ${y === a ? 'atual' : ''}"><div class="kt">${y} · jan a ${MES[m]}</div><div class="cxl"><div><small>Saldo inicial (01/jan)</small><b>${R(i0)}</b></div><div class="seta">→</div><div><small>Saldo final (${MES[m]})</small><b>${R(f)}</b></div></div>
-      <div class="cxv ${v < 0 ? 'neg' : 'pos'}">${v < 0 ? 'Déficit' : 'Superávit'} de ${R(v)}</div><div class="kl">${vv.filter(x => x > 0).length} de ${vv.length} meses positivos</div></div>`; }).join('');
-  const corpo = `<div class="row"><div class="col f1"><div class="h4">Variação de caixa no mês</div>${g1}</div><div class="col f1"><div class="h4">Saldo disponível no fim do mês (${a})</div>${g2}</div></div>
+      <div class="cxv ${v < 0 ? 'neg' : 'pos'}">${v < 0 ? 'Déficit' : 'Superávit'} de ${R(v)}</div></div>`; }).join('');
+  const corpo = `<div class="row"><div class="card" style="width:400px;flex:none"><div class="h4">Ano a ano · variação de caixa jan–${MES[m]}</div>${anual(itensAnos(y => (B[y] && B[y][m] ? vAno(y) : null)), { w: 380, h: 290 })}</div>
+     <div class="card f1"><div class="h4">${a} · mês a mês</div>${g26}</div></div>
    <div class="row f1" style="align-items:flex-start"><div class="kpis f2" style="grid-template-columns:repeat(${anos.length},1fr)">${blocos}</div><div class="col f1">${iaBox('CAIXA', 3)}</div></div>`;
-  return slide('caixa-anos', '2. Desempenho financeiro', `Variação de Caixa · ${anos.join(' × ')}`, 'Mês a mês, pelos extratos bancários (Posição Bancos)', corpo);
+  return slide('caixa-anos', '2. Desempenho financeiro', `Variação de Caixa · ${anos.join(' × ')}`, 'Pelos extratos bancários (Posição Bancos)', corpo);
 }
 function sConciliacao() {
   const a = ST.ano, m = ST.mes, B = ST.bancos; if (!B || !B[a] || !temAno(a)) return '';
@@ -736,40 +771,46 @@ function sConciliacao() {
   return slide('concil', '2. Desempenho financeiro', 'Conciliação · Treasy × Extratos Bancários', `${ST.ano}, mês a mês`, corpo);
 }
 const DRE_LIN = [[K.REC, '(+) Receita bruta'], [K.DED, '(−) Deduções'], [K.RL, '(=) Receita líquida'], [K.VAR, '(−) Gastos variáveis'], [K.MC, '(=) Margem de contribuição'], [K.FIX, '(−) Gastos fixos'], [K.EBITDA, '(=) EBITDA'], [K.OUT, '(−) Outras despesas e investimentos'], [K.RES, '(=) Resultado de caixa']];
-function linhaComp(key, nome, cls = '', cp_ = false) {
-  const a = ST.ano, m = ST.mes, ks = [].concat(key), s = bomSobe(ks[0]), t24 = temAno(a - 2);
-  const VM = (y, t) => soma(ks.map(k => vm(y, k, t, m))), VA = (y, t) => soma(ks.map(k => va(y, k, t, m)));
-  const mr = VM(a, 'R'), mp = VM(a, 'P'), m25 = VM(a - 1, 'R'), ar = VA(a, 'R'), ap = VA(a, 'P'), a25 = VA(a - 1, 'R'), a24 = VA(a - 2, 'R');
-  const nm = cp_ && nome.length > 36 ? nome.slice(0, 35) + '…' : nome;
-  return `<tr class="${cls}"><td class="l" title="${esc(nome)}">${esc(nm)}</td><td>${N(mp)}</td><td><b>${N(mr)}</b></td><td>${cp(dp(mr, mp), s)}</td>${cp_ ? '' : `<td>${N(m25)}</td>`}<td class="bl">${N(ap)}</td><td><b>${N(ar)}</b></td><td>${cp(dp(ar, ap), s)}</td><td class="bl">${N(a25)}</td><td>${cp(dp(ar, a25), s)}</td>${t24 ? `<td class="bl">${N(a24)}</td><td>${cp(dp(ar, a24), s)}</td>` : ''}</tr>`;
+// linha orçado × realizado (só o ano atual)
+function linhaOR(key, nome, cls = '', curto_ = false) {
+  const a = ST.ano, m = ST.mes, ks = [].concat(key), s_ = bomSobe(ks[0]);
+  const V = (f, t) => soma(ks.map(k => f(a, k, t, m))), mp = V(vm, 'P'), mr = V(vm, 'R'), ap = V(va, 'P'), ar = V(va, 'R');
+  const nm = curto_ && nome.length > 40 ? nome.slice(0, 39) + '…' : nome;
+  return `<tr class="${cls}"><td class="l" title="${esc(nome)}">${esc(nm)}</td><td>${N(mp)}</td><td><b>${N(mr)}</b></td><td>${cp(dp(mr, mp), s_)}</td><td class="bl">${N(ap)}</td><td><b>${N(ar)}</b></td><td>${cp(dp(ar, ap), s_)}</td><td>${N(ar - ap)}</td></tr>`;
 }
-function cabComp(cp_ = false) {
-  const a = ST.ano, m = ST.mes, t24 = temAno(a - 2);
-  return `<tr><th class="l" rowspan="2">R$</th><th class="gp" colspan="${cp_ ? 3 : 4}">${MESN[m]}</th><th class="gp" colspan="3">Acumulado até ${MES[m]} · ${a}</th><th class="gp" colspan="2">${a - 1} (mesmo período)</th>${t24 ? `<th class="gp" colspan="2">${a - 2} (mesmo período)</th>` : ''}</tr>
-   <tr><th>Orçado</th><th>Real</th><th>Δ%</th>${cp_ ? '' : `<th>${a - 1}</th>`}<th class="bl">Orçado</th><th>Real</th><th>Δ%</th><th class="bl">Real</th><th>${a} × ${a - 1}</th>${t24 ? `<th class="bl">Real</th><th>${a} × ${a - 2}</th>` : ''}</tr>`;
+const cabOR = () => `<tr><th class="l" rowspan="2">R$</th><th class="gp" colspan="3">${MESN[ST.mes]} ${ST.ano}</th><th class="gp" colspan="4">Acumulado até ${MES[ST.mes]} · ${ST.ano}</th></tr><tr><th>Orçado</th><th>Real</th><th>Δ%</th><th class="bl">Orçado</th><th>Real</th><th>Δ%</th><th>Diferença</th></tr>`;
+// linha ano a ano (acumulado do mesmo período), com AV (% da receita) e AH (variação entre os anos)
+function linhaAnos(key, nome, cls = '', curto_ = false) {
+  const ks = [].concat(key), s_ = bomSobe(ks[0]), ys = ANOS3().filter(temAno), v = ys.map(y => soma(ks.map(k => va(y, k, 'R', ST.mes))));
+  if (v.every(x => Math.abs(x) < 0.5)) return '';
+  const nm = curto_ && nome.length > 40 ? nome.slice(0, 39) + '…' : nome;
+  return `<tr class="${cls}"><td class="l" title="${esc(nome)}">${esc(nm)}</td>${ys.map((y, i) => `<td class="bl">${i === ys.length - 1 ? '<b>' + N(v[i]) + '</b>' : N(v[i])}</td><td class="av">${avRec(v[i], y)}</td>`).join('')}${ys.slice(1).map((y, i) => `<td class="${i ? '' : 'bl'}">${cp(dp(v[i + 1], v[i]), s_)}</td>`).join('')}</tr>`;
 }
+const cabAnos = () => { const ys = ANOS3().filter(temAno); return `<tr><th class="l">R$ · acumulado jan–${MES[ST.mes]}</th>${ys.map(y => `<th class="bl">${y}</th><th class="av">AV</th>`).join('')}${ys.slice(1).map((y, i) => `<th class="${i ? '' : 'bl'}">${String(ys[i]).slice(2)}→${String(y).slice(2)}</th>`).join('')}</tr>`; };
 function linhasSinteticas() {
-  const L = [], add = (k, n, c) => { if (relevante(k)) L.push([k, n, c]); }, sub = (pai, ks) => (ks || filhos(pai).map(x => x[0])).forEach(k => add(k, '   ' + rotulo(k), ''));
-  add(K.REC, '(+) Receita bruta', 'sub'); sub(K.REC);
-  add(K.DED, '(−) Deduções da receita', 'sub'); sub(null, ['2.4', '2.5']);
+  const L = [], add = (k, n, c) => { if (relevante(k)) L.push([k, n, c]); }, sub = ks => ks.forEach(k => add(k, '   ' + rotulo(k), ''));
+  add(K.REC, '(+) Receita bruta', 'sub'); sub(filhos(K.REC).map(x => x[0]));
+  add(K.DED, '(−) Deduções da receita', 'sub'); sub(['2.4', '2.5']);
   add(K.RL, '(=) Receita líquida', 'tot');
-  add(K.VAR, '(−) Gastos e despesas variáveis', 'sub'); sub(null, ['31', '32', '33']);
+  add(K.VAR, '(−) Gastos e despesas variáveis', 'sub'); sub(['31', '32', '33']);
   add(K.MC, '(=) Margem de contribuição', 'tot');
-  add(K.FIX, '(−) Gastos e despesas fixas', 'sub'); sub(null, ['21', '22', '23', '25', '26', '27']);
+  add(K.FIX, '(−) Gastos e despesas fixas', 'sub'); sub(['21', '22', '23', '25', '26', '27']);
   add(K.EBITDA, '(=) EBITDA', 'tot');
-  add(K.OUT, '(−) Outras despesas e investimentos', 'sub'); sub(null, ['DESPESAS FINANCEIRAS', 'RECEITAS FINANCEIRAS', 'SAIDA IMOBILIZADO', 'SAIDA INVESTIMENTOS', 'ENTRADA INVESTIMENTOS', 'ENTRADA IMOBILIZADO']);
+  add(K.OUT, '(−) Outras despesas e investimentos', 'sub'); sub(['DESPESAS FINANCEIRAS', 'RECEITAS FINANCEIRAS', 'SAIDA IMOBILIZADO', 'SAIDA INVESTIMENTOS', 'ENTRADA INVESTIMENTOS', 'ENTRADA IMOBILIZADO']);
   add(K.RES, '(=) Resultado de caixa', 'tot');
   return L;
 }
 function sDRE() {
   const a = ST.ano, m = ST.mes;
   if (!temAno(a)) return slide('dre', '2. Desempenho financeiro', 'Fluxo de Caixa · Treasy', '', pendente('Faltou a DRE do Treasy', 'Solte a DRE do plano ' + a + ' com Planejado e Realizado, e as de ' + (a - 1) + ' e ' + (a - 2) + ' com o Realizado.'));
-  const L = linhasSinteticas(), linhas = L.map(([k, n, c]) => linhaComp(k, n, c)).join('');
-  const rr = va(a, K.REC, 'R', m), mrg = (k, y, t) => { const r = va(y, K.REC, t, m); return r ? va(y, k, t, m) / r : null; };
-  const marg = `<div class="row" style="gap:10px;align-items:stretch">${[[K.MC, 'Margem de contribuição'], [K.EBITDA, 'Margem EBITDA'], [K.RES, 'Resultado de caixa']].map(([k, n]) => `<div class="kpi mini" style="flex:1"><div class="kt">${n} (acum.)</div><div class="kv">${P(mrg(k, a, 'R'), false)}</div><div class="kl">Orçado ${P(mrg(k, a, 'P'), false)} · ${a - 1}: ${P(mrg(k, a - 1, 'R'), false)}${temAno(a - 2) ? ` · ${a - 2}: ${P(mrg(k, a - 2, 'R'), false)}` : ''}</div></div>`).join('')}</div>`;
-  const s1 = slide('dre', '2. Desempenho financeiro', 'Fluxo de Caixa Sintético · Orçado × Realizado × Histórico', `Treasy · regime de caixa · ${mesTxt()} e acumulado`, `<table class="t ${L.length > 26 ? 'xs' : 'sm'} dre">${cabComp()}${linhas}</table>`);
-  const s2 = slide('dre-leitura', '2. Desempenho financeiro', 'Fluxo de Caixa · Margens e Leitura', `Acumulado até ${mesAb()}`, `${marg}<div class="row f1"><div class="col f1">${sCascataSVG()}</div><div class="col" style="width:420px">${iaBox('RESULTADO', 4)}</div></div>`);
-  return s1 + s2;
+  const L = linhasSinteticas(), cls = L.length > 26 ? 'xs' : 'sm';
+  const s1 = slide('dre', '2. Desempenho financeiro', `Fluxo de Caixa Sintético · Orçado × Realizado ${a}`, `Treasy · regime de caixa · ${mesTxt()} e acumulado`, `<table class="t ${cls} dre">${cabOR()}${L.map(([k, n, c]) => linhaOR(k, n, c)).join('')}</table>`);
+  const s2 = slide('dre-anos', '2. Desempenho financeiro', `Fluxo de Caixa Sintético · Ano a Ano (jan–${MES[m]})`, 'Acumulado do mesmo período · AV = % da receita bruta do ano · variação entre os anos', `<table class="t ${cls} dre">${cabAnos()}${L.map(([k, n, c]) => linhaAnos(k, n, c)).join('')}</table>`);
+  const card = (k, t, mm) => `<div class="card"><div class="h4">${t}</div>${anual(itensAnos(y => (temAno(y) ? va(y, k, 'R', m) : null), y => avRec(va(y, k, 'R', m), y) + ' da receita'), { w: 400, h: 230, menorMelhor: mm })}</div>`;
+  const s3 = slide('dre-res', '2. Desempenho financeiro', 'Resultados de Caixa · Comparação Anual', `Acumulado jan–${MES[m]} · % da receita embaixo de cada ano`,
+    `<div class="row f1"><div class="col f2"><div class="row">${card(K.REC, 'Receita bruta', false)}${card(K.MC, 'Margem de contribuição', false)}</div><div class="row">${card(K.EBITDA, 'EBITDA', false)}${card(K.RES, 'Resultado de caixa', false)}</div></div><div class="col f1">${iaBox('RESULTADO', 5)}</div></div>`);
+  const s4 = slide('dre-cascata', '2. Desempenho financeiro', `Da Receita ao Resultado de Caixa · acumulado ${a}`, 'Cada barra mostra quanto da receita cada grupo consumiu', `<div class="row f1"><div class="col f2">${cascata(cascataItens(), 820, 420)}</div><div class="col f1">${iaBox('RECEITA_CAIXA', 3)}</div></div>`);
+  return s1 + s2 + s3 + s4;
 }
 function cascataItens() {
   const a = ST.ano, m = ST.mes;
@@ -778,21 +819,13 @@ function cascataItens() {
   it.push({ nome: 'Resultado\nde caixa', v: va(a, K.RES, 'R', m), total: true });
   return it;
 }
-function sCascataSVG() { return `<div class="h4">Da receita ao resultado de caixa · acumulado</div>${cascata(cascataItens(), 760, 400)}`; }
 function sCascata() { return ''; }
 function sReceitaCentros() {
   const a = ST.ano, m = ST.mes; if (!temAno(a)) return '';
-  const fs = filhos(K.REC); const linhas = fs.map(([k, l]) => linhaComp(k, l)).join('') + linhaComp(K.REC, 'Receita bruta total', 'tot');
-  const anos = [a - 2, a - 1, a].filter(temAno);
-  const g = grafico({ labels: MES, series: [{ nome: 'Orçado ' + a, tipo: 'bar', cor: COR.metaO, semRot: true, vals: serie(a, K.REC, 'P') }, { nome: 'Real ' + a, tipo: 'bar', cor: COR.a, vals: serie(a, K.REC, 'R').map((v, i) => (i > m ? null : v)) }, ...anos.filter(y => y < a).map(y => ({ nome: 'Real ' + y, tipo: 'line', cor: y === a - 1 ? COR.a1 : COR.a24, trac: y === a - 2, semRot: y === a - 2, vals: serie(y, K.REC, 'R').map((v, i) => (temMes(y, i) ? v : null)) }))], w: 640, h: 230 });
-  const corpo = `<table class="t">${cabComp()}${linhas}</table><div class="row f1"><div class="col">${g}</div><div class="col f1">${iaBox('RECEITA_CAIXA', 3, 'Receita no caixa · Análise KND')}</div></div>`;
-  return slide('rec-centros', '2. Desempenho financeiro', 'Receita no Caixa por Centro de Resultado', 'Recebimentos (Treasy) · orçado × realizado × anos anteriores', corpo);
-}
-function sMapaDespesas() {
-  const a = ST.ano; if (!temAno(a)) return '';
-  const grupos = [['2.4', 0], ['2.5', 0], ['31', 0], ['32', 0], ['33', 0], ['21', 0], ['22', 0], ['23', 0], ['25', 0], ['26', 0], ['27', 0], ['DESPESAS FINANCEIRAS', 0], ['RECEITAS FINANCEIRAS', 0], ['SAIDA IMOBILIZADO', 0], ['SAIDA INVESTIMENTOS', 0], ['ENTRADA INVESTIMENTOS', 0]];
-  const linhas = grupos.map(([k]) => linhaComp(k, rotulo(k))).join('');
-  return slide('mapa', '2. Desempenho financeiro', 'Mapa das Despesas por Grupo', 'Orçado × realizado no mês e no acumulado, com os anos anteriores', `<table class="t sm">${cabComp()}${linhas}</table>`);
+  const cs = filhos(K.REC).filter(([k]) => relevante(k) && Math.abs(va(a, k, 'R', m)) + Math.abs(va(a - 1, k, 'R', m)) > 50000);
+  const corpo = `<table class="t">${cabOR()}${filhos(K.REC).filter(([k]) => relevante(k)).map(([k, l]) => linhaOR(k, l)).join('')}${linhaOR(K.REC, 'Receita bruta total', 'tot')}</table>
+   <div class="h4" style="margin-top:4px">Ano a ano · acumulado jan–${MES[m]}</div>${minisAnos(cs.map(([k, l]) => ({ nome: l, fn: y => (temAno(y) ? va(y, k, 'R', m) : null) })), false, 280, 220)}`;
+  return slide('rec-centros', '2. Desempenho financeiro', 'Receita no Caixa por Centro de Resultado', `Recebimentos (Treasy) · orçado × realizado ${a} e ano a ano`, corpo);
 }
 const GRUPOS = [
   { id: 'pessoal', marca: 'PESSOAL', titulo: 'Despesa com Pessoal e Diretoria', keys: ['21', '23'] },
@@ -819,22 +852,29 @@ function destaques(keys) {
 function sGrupo(G) {
   const a = ST.ano, m = ST.mes; if (!temAno(a)) return '';
   const ks = G.keys.filter(k => relevante(k)); if (!ks.length) return '';
-  let linhas = '', nl = 0;
-  ks.forEach(k => { linhas += linhaComp(k, rotulo(k), 'sub'); nl++; filhos(k).forEach(([c, l]) => { if (contaVisivel(c)) { linhas += linhaComp(c, l); nl++; } }); });
-  if (ks.length > 1) { linhas += linhaComp(ks, 'Total do grupo', 'tot'); nl++; }
-  const sMes = y => MES.map((_, i) => (temMes(y, i) ? soma(ks.map(k => vm(y, k, 'R', i))) : null)), sP = MES.map((_, i) => soma(ks.map(k => vm(a, k, 'P', i))));
-  const graf = (w, h) => grafico({ labels: MES, series: [{ nome: 'Orçado', tipo: 'bar', cor: COR.metaO, semRot: true, vals: sP }, { nome: 'Real ' + a, tipo: 'bar', cor: COR.a, vals: sMes(a).map((v, i) => (i > m ? null : v)) }, { nome: '' + (a - 1), tipo: 'line', cor: COR.a1, vals: sMes(a - 1) }, ...(temAno(a - 2) ? [{ nome: '' + (a - 2), tipo: 'line', cor: COR.a24, trac: true, semRot: true, vals: sMes(a - 2) }] : [])], w, h });
-  const T = (y, t, f) => soma(ks.map(k => f(y, k, t, m)));
-  const ar = T(a, 'R', va), ap = T(a, 'P', va), a25 = T(a - 1, 'R', va), mr = T(a, 'R', vm), mp = T(a, 'P', vm);
+  const contas = []; ks.forEach(k => { contas.push([k, rotulo(k), 'sub']); filhos(k).forEach(([c, l]) => contaVisivel(c) && contas.push([c, l, ''])); });
+  if (ks.length > 1) contas.push([ks, 'Total do grupo', 'tot']);
+  const nl = contas.length, cls = nl > 22 ? 'xs' : nl > 14 ? 'sm' : '';
+  const sP = MES.map((_, i) => soma(ks.map(k => vm(a, k, 'P', i)))), sR = MES.map((_, i) => soma(ks.map(k => vm(a, k, 'R', i))));
+  const T = (y, t, f) => soma(ks.map(k => f(y, k, t, m))), ar = T(a, 'R', va), ap = T(a, 'P', va), mr = T(a, 'R', vm), mp = T(a, 'P', vm), a25 = T(a - 1, 'R', va);
   let manch;
-  if (G.id === 'fin') { const df = va(a, 'DESPESAS FINANCEIRAS', 'R', m), rf = -va(a, 'RECEITAS FINANCEIRAS', 'R', m), rf5 = -va(a - 1, 'RECEITAS FINANCEIRAS', 'R', m); manch = `Receitas financeiras de ${R(rf)} e despesas financeiras de ${R(df)} no acumulado · resultado financeiro líquido de ${R(rf - df)} (${a - 1}: receitas de ${R(rf5)})`; }
-  else manch = `${esc(G.titulo.split(' · ')[0])}: ${R(mr)} no mês (${P(dp(mr, mp))} vs orçado) · acumulado de ${R(ar)} (${P(dp(ar, ap))} vs orçado; ${P(dp(ar, a25))} vs ${a - 1})`;
-  const sub = `Orçado × Realizado × Histórico · ${mesTxt()}`, man = `<div class="manch" style="font-size:14px">${E('g-' + G.id, manch, 'div')}</div>`;
-  const leitura = (w, h) => `<div class="row f1" style="align-items:flex-start"><div class="col" style="flex:none">${graf(w, h)}</div><div class="col f1"><div><div class="h4">Destaques automáticos</div><ul class="auto">${destaques(ks)}</ul></div>${iaBox(G.marca, 3)}</div></div>`;
-  if (nl <= 15) return slide('g-' + G.id, '2. Desempenho financeiro', G.titulo, sub, `${man}<table class="t ${nl > 11 ? 'sm' : ''}">${cabComp()}${linhas}</table>${leitura(780, nl > 11 ? 200 : 250)}`);
-  const cls = nl > 24 ? 'xs' : nl > 18 ? 'sm' : '';
-  return slide('g-' + G.id, '2. Desempenho financeiro', G.titulo, sub, `${man}<table class="t ${cls}">${cabComp()}${linhas}</table>`)
-    + slide('g-' + G.id + '-g', '2. Desempenho financeiro', G.titulo + ' · evolução e leitura', sub, `${man}${leitura(780, 420)}`);
+  if (G.id === 'fin') { const df = va(a, 'DESPESAS FINANCEIRAS', 'R', m), rf = -va(a, 'RECEITAS FINANCEIRAS', 'R', m); manch = `Receitas financeiras de ${R(rf)} e despesas financeiras de ${R(df)} no acumulado · resultado financeiro líquido de ${R(rf - df)}`; }
+  else manch = `${esc(G.titulo.split(' · ')[0])}: ${R(mr)} no mês (${P(dp(mr, mp))} vs orçado) · acumulado de ${R(ar)} (${P(dp(ar, ap))} vs orçado)`;
+  const mm = G.id !== 'fin';
+  // 1) orçado × realizado do ano
+  const s1 = slide('g-' + G.id, '2. Desempenho financeiro', `${G.titulo} · Orçado × Realizado ${a}`, mesTxt(),
+    `<div class="manch" style="font-size:14px">${E('g-' + G.id, manch, 'div')}</div><div class="row f1"><div class="col" style="flex:none;width:720px"><table class="t ${cls}">${cabOR()}${contas.map(([k, l, c]) => linhaOR(k, l, c, true)).join('')}</table></div>
+     <div class="col f1"><div class="card"><div class="h4">Mês a mês · orçado × realizado</div>${grafOR(sP, sR, 520, 210)}</div><div><div class="h4">Destaques automáticos</div><ul class="auto">${destaques(ks)}</ul></div>${iaBox(G.marca, 3)}</div></div>`);
+  // 2) ano a ano
+  let mis = ks.length > 1 ? ks.map(k => ({ nome: rotulo(k), fn: y => (temAno(y) ? va(y, k, 'R', m) : null) }))
+    : filhos(ks[0]).filter(([c]) => contaVisivel(c)).sort((x, y) => Math.abs(va(a, y[0], 'R', m)) - Math.abs(va(a, x[0], 'R', m))).slice(0, 3).map(([c, l]) => ({ nome: l.replace(/^\d+ - /, ''), fn: y => (temAno(y) ? va(y, c, 'R', m) : null) }));
+  mis = mis.slice(0, 4);
+  const tot = `<div class="card" style="flex:none;width:330px"><div class="h4">Total · acumulado por ano</div>${anual(itensAnos(y => (temAno(y) ? T(y, 'R', va) : null), y => avRec(T(y, 'R', va), y) + ' da receita'), { w: 310, h: 230, menorMelhor: mm })}</div>`;
+  const tab = `<table class="t ${nl > 16 ? 'xs' : 'sm'}">${cabAnos()}${contas.map(([k, l, c]) => linhaAnos(k, l, c, true)).join('')}</table>`;
+  const s2 = slide('g-' + G.id + '-anos', '2. Desempenho financeiro', `${G.titulo} · Ano a Ano (jan–${MES[m]})`, `Acumulado do mesmo período · ${ANOS3().filter(temAno).join(', ')}`,
+    nl > 16 ? `<div class="row f1"><div class="col f1">${tab}</div><div class="col" style="flex:none;width:330px">${tot.replace('flex:none;width:330px', '')}</div></div>`
+      : `<div class="row">${tot}<div class="col f1">${minisAnos(mis, mm, 230, 230)}</div></div>${tab}`);
+  return s1 + s2;
 }
 // ---------------------------------------------------------------- contábil, contratos, KPIs, foco, fim
 function sImagem(id, sec, tit, alvo, txt) { return slide(id, sec, tit, '', ST.img[alvo] ? `<div class="imgfull"><img src="${ST.img[alvo]}" alt=""></div>` : pendente('Aguardando o arquivo da contabilidade', txt)); }
@@ -938,7 +978,7 @@ function listar() {
 function render() {
   if (ST.ano == null) return;
   const h = sCapa() + sPauta() + sOrdem() + sResumo() + sOPR() + sFatConsolidado() + sFatUnidades() + UNID.map(([u, n], i) => sFatUnidade(u, n, i)).join('') + sEstoque() + sInad()
-    + sSaldos() + sCaixaAnos() + sDRE() + sCascata() + sReceitaCentros() + GRUPOS.map(sGrupo).join('')
+    + sSaldos() + sCaixaAnos() + sDRE() + sReceitaCentros() + GRUPOS.map(sGrupo).join('')
     + sImagem('contabil', '4. Resultado contábil', 'Demonstrativo do Resultado do Exercício · Grupo World', 'contabil', 'Solte o print (PNG/JPG) da DRE contábil com "DRE" no nome do arquivo.')
     + sImagem('balanco', '4. Resultado contábil', 'Balanço Patrimonial · Grupo World', 'balanco', 'Solte o print do balanço com "Balanço" no nome do arquivo.')
     + sImagem('contratos', '4. Resultado contábil', 'Contratos · Vencimentos', 'contratos', 'Solte o print do controle de vencimento com "Contratos" no nome do arquivo.')
