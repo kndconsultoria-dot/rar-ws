@@ -6,7 +6,7 @@
 <title>RAR World Sports · KND Aceleradora de Resultados</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <style>
 :root{--navy:#0b2559;--navy2:#14357a;--verde:#6fb33f;--verde2:#2e8b3a;--cinza:#f3f5f9;--linha:#dfe4ee;--txt:#1d2433;--sub:#5b6478;--pos:#1f8a4c;--neg:#c62f3b;--neu:#7b8496;--ama:#d99a16}
 *{box-sizing:border-box}
@@ -1017,6 +1017,13 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 
 // ================================================================ exportações
 function baixarPDF() { const z0 = $$('.wrap').map(w => w.style.zoom); $$('.wrap').forEach(w => (w.style.zoom = 1)); const volta = () => { $$('.wrap').forEach((w, i) => (w.style.zoom = z0[i])); removeEventListener('afterprint', volta); }; addEventListener('afterprint', volta); setTimeout(() => print(), 80); }
+// carrega as bibliotecas do PowerPoint na hora, com endereço reserva, se não vieram com a página
+function carregarJS(u) { return new Promise(r => { const sc = document.createElement('script'); sc.src = u; sc.onload = () => r(true); sc.onerror = () => { sc.remove(); r(false); }; document.head.appendChild(sc); }); }
+async function garantirLibs() {
+  const fontes = { PptxGenJS: ['https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js', 'https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'], html2canvas: ['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'] };
+  for (const [nome, us] of Object.entries(fontes)) { for (const u of us) { if (typeof window[nome] !== 'undefined') break; toast('Carregando as bibliotecas do PowerPoint…', 15000); await carregarJS(u); } if (typeof window[nome] === 'undefined') return false; }
+  return true;
+}
 // PowerPoint editável: cada bloco de texto (fora dos gráficos) vira caixa de texto do PowerPoint na mesma posição; fundos, molduras e gráficos vão como imagem por baixo
 const BLOCOS = new Set(['DIV', 'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'UL', 'OL', 'TABLE', 'TBODY', 'THEAD', 'TFOOT', 'TR', 'SECTION', 'HEADER', 'FOOTER', 'ASIDE', 'NAV']);
 function coletarTextos(sl) {
@@ -1060,7 +1067,7 @@ function coletarTextos(sl) {
   return out;
 }
 async function baixarPPT(editavel) {
-  if (typeof PptxGenJS === 'undefined' || typeof html2canvas === 'undefined') return alert('As bibliotecas de exportação não carregaram (verifique a internet).');
+  if (!(await garantirLibs())) return alert('Não consegui carregar as bibliotecas do PowerPoint (cdn.jsdelivr.net / cdnjs). Verifique a internet ou se a rede da empresa bloqueia esses endereços, e tente de novo.');
   const pp = new PptxGenJS(); pp.layout = 'LAYOUT_WIDE'; pp.title = 'RAR World Sports ' + mesTxt();
   const ws = visiveis(); document.body.classList.add('exportando'); const z0 = ws.map(w => w.style.zoom);
   const st = document.createElement('style'); st.textContent = '[data-ptx],[data-ptx] *{color:transparent!important;text-shadow:none!important}';
