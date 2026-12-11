@@ -178,7 +178,7 @@ body.exportando [contenteditable]:hover{box-shadow:none}
   <button class="bt ia so-pronto" id="btn-ia">✦ Gerar leitura (Assistente World Sports)</button>
   <button class="bt pri so-pronto" id="btn-apres">▶ Apresentar</button>
   <button class="bt so-pronto" id="btn-pdf">Baixar PDF</button>
-  <button class="bt so-pronto" id="btn-ppt">PowerPoint RAR</button>
+  <button class="bt so-pronto" id="btn-ppt">PowerPoint RAR</button><button class="bt so-pronto" id="btn-ppt-ed" title="Textos, números e tabelas editáveis no PowerPoint; gráficos e fundos como imagem">PowerPoint editável</button>
   <button class="bt so-pronto" id="btn-opr">Baixar OPR (.xlsx)</button>
 </div>
 <div id="layout">
@@ -198,7 +198,7 @@ body.exportando [contenteditable]:hover{box-shadow:none}
     <h5 class="so-pronto">Sumário</h5><nav id="indice" class="so-pronto"></nav>
     <p class="hint">Os textos dos slides são editáveis: clique e escreva. O slide fantasma (no fim) não sai no PDF, no PPT nem no ▶ Apresentar.</p>
     <p class="hint">Os arquivos são lidos só neste navegador. Nada é enviado para a internet.</p>
-    <p class="hint" style="opacity:.7">Versão 11/12/2026 · World Sports · comparativo 2024–2025–2026</p>
+    <p class="hint" style="opacity:.7">Versão 11/12/2026 · World Sports · comparativo 2024–2025–2026 · PowerPoint editável</p>
   </aside>
   <main>
     <div id="drop">
@@ -220,7 +220,7 @@ body.exportando [contenteditable]:hover{box-shadow:none}
 <div id="pctrl"><button class="bt" id="p-prev">◀</button><button class="bt" id="p-next">▶</button><button class="bt" id="p-sair">Sair</button></div>
 <div id="modal"><div class="box">
   <h3>✦ Leitura do Assistente World Sports</h3>
-  <p style="font-size:12.5px;margin:0 0 6px">1. Copie os dados · 2. Abra o agente, cole (Ctrl+V) e envie · 3. Copie a resposta inteira do agente e cole no campo de baixo · 4. Aplicar.</p>
+  <p style="font-size:12.5px;margin:0 0 6px">1. Copie os dados · 2. Abra o agente, cole (Ctrl+V) e envie · 3. Copie a resposta inteira do agente e cole no campo de baixo: a leitura é aplicada sozinha nos slides.</p>
   <div class="ac"><button class="bt v" id="m-copiar">Copiar dados</button><button class="bt" id="m-abrir">Abrir agente</button><span id="m-info" style="font-size:12px;color:var(--sub);align-self:center"></span></div>
   <textarea id="m-dados" rows="7" readonly></textarea>
   <h3 style="margin-top:12px;font-size:14px">Resposta do agente</h3>
@@ -1017,14 +1017,70 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 
 // ================================================================ exportações
 function baixarPDF() { const z0 = $$('.wrap').map(w => w.style.zoom); $$('.wrap').forEach(w => (w.style.zoom = 1)); const volta = () => { $$('.wrap').forEach((w, i) => (w.style.zoom = z0[i])); removeEventListener('afterprint', volta); }; addEventListener('afterprint', volta); setTimeout(() => print(), 80); }
-async function baixarPPT() {
+// PowerPoint editável: cada bloco de texto (fora dos gráficos) vira caixa de texto do PowerPoint na mesma posição; fundos, molduras e gráficos vão como imagem por baixo
+const BLOCOS = new Set(['DIV', 'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'UL', 'OL', 'TABLE', 'TBODY', 'THEAD', 'TFOOT', 'TR', 'SECTION', 'HEADER', 'FOOTER', 'ASIDE', 'NAV']);
+function coletarTextos(sl) {
+  const base = sl.getBoundingClientRect(), out = [];
+  const hex = c => { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(c || ''); if (!m || (m[4] != null && +m[4] < 0.05)) return null; return [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('').toUpperCase(); };
+  const visivel = el => { const st = getComputedStyle(el); return st.display !== 'none' && st.visibility !== 'hidden' && +st.opacity > 0.02; };
+  const ehBloco = el => BLOCOS.has(el.tagName) || /^(TD|TH)$/.test(el.tagName) || ['block', 'flex', 'grid', 'table', 'list-item', 'table-cell', 'table-row'].includes(getComputedStyle(el).display);
+  const folha = el => ![...el.children].some(c => c.tagName !== 'BR' && ehBloco(c) && (c.textContent || '').trim());
+  const andar = el => {
+    if (!(el instanceof HTMLElement) || el.closest('svg') || !visivel(el)) return;
+    if (/^(SCRIPT|STYLE|IMG|SVG|CANVAS|INPUT|TEXTAREA|SELECT|BUTTON)$/i.test(el.tagName)) return;
+    if (!(el.textContent || '').trim()) return;
+    if (ehBloco(el) && folha(el) && !el.querySelector('svg,img,canvas')) {
+      const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let L = 1e9, T = 1e9, Rr = -1e9, B = -1e9, nd;
+      while ((nd = tw.nextNode())) { if (!nd.nodeValue.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(nd); [...rg.getClientRects()].forEach(q => { if (q.width < 0.5) return; L = Math.min(L, q.left); T = Math.min(T, q.top); Rr = Math.max(Rr, q.right); B = Math.max(B, q.bottom); }); }
+      if (Rr <= L || B <= T) return;
+      const st = getComputedStyle(el), runs = [];
+      const cortado = st.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1;
+      if (cortado) { const er = el.getBoundingClientRect(), dir = er.right - (parseFloat(st.paddingRight) || 0); if (Rr > dir) Rr = Math.max(L + 1, dir); }
+      const juntar = (n, s2) => {
+        if (n.nodeType === 3) { let v = n.nodeValue.replace(/\s+/g, ' '); if (!v) return; if (s2.textTransform === 'uppercase') v = v.toUpperCase(); runs.push({ t: v, px: parseFloat(s2.fontSize), b: +s2.fontWeight >= 600 || s2.fontWeight === 'bold', i: s2.fontStyle === 'italic', cor: hex(s2.color) || hex(st.color) || '000000' }); return; }
+        if (n.nodeType !== 1 || !visivel(n)) return;
+        if (n.tagName === 'BR') { runs.push({ br: true }); return; }
+        const s3 = getComputedStyle(n); n.childNodes.forEach(c => juntar(c, s3));
+      };
+      el.childNodes.forEach(c => juntar(c, st));
+      while (runs.length && !runs[0].br && !runs[0].t.trim()) runs.shift();
+      if (runs.length && !runs[0].br) runs[0].t = runs[0].t.replace(/^\s+/, '');
+      const ult = runs.filter(x => !x.br).pop(); if (ult) ult.t = ult.t.replace(/\s+$/, '');
+      if (cortado) { const tot = runs.reduce((a2, x) => a2 + (x.t || '').length, 0); let rest = Math.max(1, Math.floor(tot * el.clientWidth / el.scrollWidth) - 1); runs.forEach(x => { if (x.br) return; if (rest <= 0) { x.t = ''; return; } if (x.t.length > rest) { x.t = x.t.slice(0, rest).replace(/\s+$/, '') + '…'; rest = 0; } else rest -= x.t.length; }); }
+      if (!runs.some(x => !x.br && x.t)) return;
+      const lh = parseFloat(st.lineHeight) || parseFloat(st.fontSize) * 1.25, linhas = Math.round((B - T) / lh);
+      const al = /center/.test(st.textAlign) ? 'center' : /right|end/.test(st.textAlign) ? 'right' : /justify/.test(st.textAlign) ? 'justify' : 'left';
+      out.push({ x: L - base.left, y: T - base.top, w: Rr - L, h: B - T, al, uma: linhas <= 1, runs });
+      el.setAttribute('data-ptx', '1');
+      return;
+    }
+    [...el.children].forEach(andar);
+  };
+  [...sl.children].forEach(andar);
+  return out;
+}
+async function baixarPPT(editavel) {
   if (typeof PptxGenJS === 'undefined' || typeof html2canvas === 'undefined') return alert('As bibliotecas de exportação não carregaram (verifique a internet).');
   const pp = new PptxGenJS(); pp.layout = 'LAYOUT_WIDE'; pp.title = 'RAR World Sports ' + mesTxt();
   const ws = visiveis(); document.body.classList.add('exportando'); const z0 = ws.map(w => w.style.zoom);
-  try { for (let i = 0; i < ws.length; i++) { toast(`Gerando PPT: slide ${i + 1} de ${ws.length}…`, 60000); ws[i].style.zoom = 1; const c = await html2canvas(ws[i].firstElementChild, { scale: 1.6, backgroundColor: '#ffffff', logging: false }); ws[i].style.zoom = z0[i];
-    const s = pp.addSlide(); s.addImage({ data: c.toDataURL('image/jpeg', 0.9), x: 0, y: 0, w: 13.333, h: 7.5 }); }
-    await pp.writeFile({ fileName: `RAR World Sports ${MESN[ST.mes]} ${ST.ano}.pptx` }); toast('✓ PPT gerado');
-  } catch (e) { console.error(e); alert('Não consegui gerar o PPT: ' + e.message); } finally { document.body.classList.remove('exportando'); ws.forEach((w, i) => (w.style.zoom = z0[i])); }
+  const st = document.createElement('style'); st.textContent = '[data-ptx],[data-ptx] *{color:transparent!important;text-shadow:none!important}';
+  const IN = 13.333 / 1280; // polegadas por pixel do slide
+  try { for (let i = 0; i < ws.length; i++) { toast(`Gerando PowerPoint${editavel ? ' editável' : ''}: slide ${i + 1} de ${ws.length}…`, 60000); ws[i].style.zoom = 1;
+      const sl = ws[i].firstElementChild; let txs = [];
+      if (editavel) { txs = coletarTextos(sl); document.head.appendChild(st); }
+      const c = await html2canvas(sl, { scale: 1.6, backgroundColor: '#ffffff', logging: false });
+      if (editavel) { st.remove(); sl.querySelectorAll('[data-ptx]').forEach(x => x.removeAttribute('data-ptx')); }
+      ws[i].style.zoom = z0[i];
+      const s = pp.addSlide(); s.addImage({ data: c.toDataURL('image/jpeg', 0.9), x: 0, y: 0, w: 13.333, h: 7.5 });
+      txs.forEach(b => {
+        const folga = b.uma ? 6 : 4 + b.w * 0.08, bx = b.al === 'right' ? b.x - folga : b.al === 'center' ? b.x - folga / 2 : b.x;
+        const partes = []; b.runs.forEach((r, k) => { if (r.br) { if (partes.length) partes[partes.length - 1].options.breakLine = true; return; } if (!r.t) return; partes.push({ text: r.t, options: { fontSize: Math.max(1, Math.round(r.px * 0.75 * 10) / 10), bold: r.b, italic: r.i, color: r.cor, fontFace: 'Segoe UI' } }); });
+        if (!partes.length) return;
+        s.addText(partes, { x: bx * IN, y: b.y * IN, w: Math.max(0.05, (b.w + folga) * IN), h: Math.max(0.05, b.h * IN), margin: 0, align: b.al, valign: 'top', wrap: !b.uma, fit: 'none', paraSpaceBefore: 0, paraSpaceAfter: 0 });
+      });
+    }
+    await pp.writeFile({ fileName: `RAR World Sports ${MESN[ST.mes]} ${ST.ano}${editavel ? ' (editável)' : ''}.pptx` }); toast(`✓ PowerPoint${editavel ? ' editável' : ''} gerado`);
+  } catch (e) { console.error(e); alert('Não consegui gerar o PPT: ' + e.message); } finally { st.remove(); document.body.classList.remove('exportando'); ws.forEach((w, i) => (w.style.zoom = z0[i])); }
 }
 function baixarOPR() {
   const L = oprLinhas(), a = ST.ano; const rows = [['Empresa:', 'World Sports'], ['Período:', `Jan–${MESN[ST.mes]} ${a}`], ['Comparativo:', `YTD ${a} vs. YTD ${a - 1} e Orçamento ${a}`], [], ['Indicador', String(a), String(a - 1), 'Orçamento ' + a, 'Var vs. ' + (a - 1), 'Var vs. Orç', 'Comentário Estratégico', 'Status', 'Origem']];
@@ -1063,12 +1119,16 @@ function init() {
   ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || e.target === dz) dz.classList.remove('over'); }));
   document.addEventListener('drop', e => { const f = [...e.dataTransfer.files]; if (f.length) processar(f); });
   $('#btn-apres').onclick = () => apresentar(true); $('#p-prev').onclick = () => irPara(atual - 1); $('#p-next').onclick = () => irPara(atual + 1); $('#p-sair').onclick = () => apresentar(false);
-  $('#btn-pdf').onclick = baixarPDF; $('#btn-ppt').onclick = baixarPPT; $('#btn-opr').onclick = baixarOPR;
+  $('#btn-pdf').onclick = baixarPDF; $('#btn-ppt').onclick = () => baixarPPT(false); $('#btn-ppt-ed').onclick = () => baixarPPT(true); $('#btn-opr').onclick = baixarOPR;
   $('#btn-ia').onclick = () => { const t = PROMPT + pacote(); $('#m-dados').value = t; $('#m-info').textContent = t.length.toLocaleString('pt-BR') + ' caracteres'; $('#modal').classList.add('on'); const ok = copiar(t); $('#m-msg').textContent = ok ? '✓ Dados copiados. No agente, cole (Ctrl+V) e envie; depois cole a resposta aqui.' : 'Clique em Copiar dados.'; if (ok) window.open(AGENTE_PADRAO, '_blank', 'noopener'); };
   $('#m-copiar').onclick = () => { const ok = copiar($('#m-dados').value); $('#m-copiar').textContent = ok ? 'Copiado ✓' : 'Selecione e copie (Ctrl+C)'; };
   $('#m-abrir').onclick = () => window.open(AGENTE_PADRAO, '_blank', 'noopener');
   $('#m-fechar').onclick = () => $('#modal').classList.remove('on');
-  $('#m-aplicar').onclick = () => { const n = aplicarResposta($('#m-resp').value); if (!n) { $('#m-msg').textContent = 'Não encontrei os marcadores [RESUMO], [OPR]… na resposta.'; return; } $('#modal').classList.remove('on'); render(); toast(`✓ Leitura aplicada (${n} blocos)${ST.ia.APONTAMENTOS ? ' · apontamentos no slide fantasma' : ''}`); };
+  const aplicarAgora = (auto) => { const txt = $('#m-resp').value; const n = aplicarResposta(txt); if (!n) { if (!auto) $('#m-msg').textContent = 'Não encontrei os marcadores [RESUMO], [OPR]… na resposta.'; return false; } $('#modal').classList.remove('on'); render(); toast(`✓ Leitura aplicada automaticamente (${n} blocos)${ST.ia.APONTAMENTOS ? ' · apontamentos no slide fantasma' : ''}`); return true; };
+  $('#m-aplicar').onclick = () => aplicarAgora(false);
+  // ao colar a resposta do agente, aplica sozinho (sem clicar em Aplicar)
+  $('#m-resp').addEventListener('paste', () => setTimeout(() => { if (!aplicarAgora(true)) $('#m-msg').textContent = 'Colei, mas não achei os marcadores [RESUMO], [OPR]… Confira se copiou a resposta inteira do agente.'; }, 60));
+  let tAuto; $('#m-resp').addEventListener('input', e => { if (e.inputType === 'insertFromPaste') return; clearTimeout(tAuto); tAuto = setTimeout(() => { if (/\[RESUMO\]/.test($('#m-resp').value) && /\[(APONTAMENTOS|FOCO|PENDENCIAS)\]/.test($('#m-resp').value)) aplicarAgora(true); }, 900); });
   if (typeof XLSX === 'undefined') $('#status').innerHTML = '<p class="nada" style="color:var(--neg)">⚠ A biblioteca de leitura de planilhas não carregou. Verifique a internet e recarregue a página.</p>';
 }
 init();
