@@ -12,38 +12,42 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:var(--txt);background:#e9edf4}
 button{font-family:inherit}
-/* ---------- barra superior ---------- */
-#top{position:sticky;top:0;z-index:50;background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding:8px 16px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
-#top img{height:34px}
-#top .tt{font-weight:600;font-size:15px;line-height:1.15}#top .tt small{display:block;font-weight:400;opacity:.75;font-size:11px}
-#top .sp{flex:1}
-.bt{border:0;border-radius:6px;padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer;background:#fff;color:var(--navy)}
-.bt.v{background:var(--verde);color:#fff}.bt.g{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45)}
+/* ---------- barra superior e lateral (padrão KND) ---------- */
+.top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;padding:10px 18px;background:#fff;border-bottom:1px solid var(--linha);height:57px}
+.top .nome{color:var(--sub);font-size:13px;margin-right:auto}
+.bt{border:1px solid var(--linha);background:#fff;border-radius:8px;padding:7px 12px;font-size:13px;color:var(--txt);cursor:pointer;font-weight:400}
+.bt:hover{border-color:var(--navy)}.bt.pri{background:#14283b;color:#fff;border-color:#14283b}.bt.ia{background:var(--verde2);border-color:var(--verde2);color:#fff}.bt.v{background:var(--verde2);color:#fff;border-color:var(--verde2)}
 .bt:disabled{opacity:.45;cursor:not-allowed}
-/* ---------- painel ---------- */
-#painel{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;padding:14px 16px;max-width:1500px;margin:0 auto}
-.card{background:#fff;border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-.card h3{margin:0 0 8px;font-size:14px;color:var(--navy)}
-#drop{border:2px dashed #9fb0cf;border-radius:10px;padding:18px;text-align:center;color:var(--sub);cursor:pointer;background:#f8faff;transition:.15s}
+body:not(.pronto) .so-pronto{display:none!important}
+#layout{display:grid;grid-template-columns:270px 1fr}
+#lado{position:sticky;top:57px;height:calc(100vh - 57px);overflow:auto;background:#fff;border-right:1px solid var(--linha);padding:14px;font-size:13px}
+#lado h5{margin:14px 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8a978f}
+.hint{font-size:12px;color:var(--sub);line-height:1.45;margin:6px 0}
+.hint a{color:#0e6eaf}
+#status .nada{margin:4px 0 0;color:var(--sub)}
+#status .st-h{font-weight:700;margin:0 0 6px}
+#status ul{margin:0;padding:0;list-style:none;font-size:12px}#status li{padding:2px 0}
+#status .ok{color:var(--pos)}#status .pd{color:var(--ama)}
+#status .arq{font-size:11px;color:var(--sub);margin-top:6px;max-height:130px;overflow:auto}#status .arq div{padding:1px 0;word-break:break-word}
+#status .warn{color:var(--neg)}
+.sel{width:100%;padding:6px 8px;border:1px solid var(--linha);border-radius:6px;font:inherit}
+.mic{width:100%;margin:0 0 6px}.mic.on{background:#b5473a;border-color:#b5473a;color:#fff;animation:pulsa 1.2s infinite}
+@keyframes pulsa{50%{opacity:.7}}
+.ctx-side{width:100%;min-height:110px;border:1px solid var(--linha);border-radius:8px;padding:7px;font-family:inherit;font-size:12.5px;line-height:1.4;resize:vertical}
+#indice{font-size:12.5px}
+#indice a{display:block;padding:4px 8px;border-radius:6px;color:var(--txt);text-decoration:none;line-height:1.3}
+#indice a:hover{background:#eef4fa}#indice .isec{margin:10px 0 2px;font-weight:700;color:var(--navy);font-size:12px}
+main{padding:24px;min-width:0;background:#f2f4f3;min-height:calc(100vh - 57px)}
+body{background:#f2f4f3}
+#drop{max-width:1100px;margin:40px auto;background:#fff;border:2px dashed #b7cbd9;border-radius:16px;padding:40px;text-align:center}
 #drop.over{border-color:var(--verde);background:#f1faea}
-#drop b{color:var(--navy)}
-#lista{margin:10px 0 0;padding:0;list-style:none;font-size:12.5px;columns:2;column-gap:18px}
-#lista li{padding:3px 0;break-inside:avoid}
-#lista .ok{color:var(--pos)}#lista .pd{color:var(--ama)}#lista .no{color:var(--neg)}
-.cfg{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:12px}
-.cfg label{display:flex;flex-direction:column;gap:3px;color:var(--sub)}
-.cfg input,.cfg select{padding:6px 8px;border:1px solid var(--linha);border-radius:6px;font:inherit;color:var(--txt)}
-#avisos{font-size:12px;margin-top:8px;color:var(--sub);max-height:120px;overflow:auto}
-#avisos div{padding:2px 0}
-/* ---------- índice + deck ---------- */
-#corpo{display:flex;gap:14px;max-width:1500px;margin:0 auto;padding:0 16px 40px}
-#indice{width:230px;flex:none;position:sticky;top:64px;align-self:flex-start;max-height:calc(100vh - 80px);overflow:auto;font-size:12px;background:#fff;border-radius:10px;padding:10px}
-#indice .isec{font-weight:700;color:var(--navy);margin:8px 0 3px;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
-#indice a{display:block;color:var(--txt);text-decoration:none;padding:3px 6px;border-radius:5px}
-#indice a:hover{background:var(--cinza)}
-#deck{flex:1;min-width:0}
-.wrap{margin:0 0 16px;box-shadow:0 2px 10px rgba(0,0,0,.12);background:#fff;width:fit-content}
-#vazio{padding:60px;text-align:center;color:var(--sub);background:#fff;border-radius:10px}
+#drop h1{color:#14283b;margin:0 0 6px;font-size:28px}#drop p{color:var(--sub);line-height:1.5;font-size:15px}
+#drop .fontes{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:22px 0;text-align:left}
+#drop .fontes div{background:#f2f4f3;border-radius:10px;padding:10px;font-size:12.5px;color:var(--sub)}#drop .fontes b{display:block;color:var(--txt);font-size:13.5px;margin-bottom:2px}
+#drop .hint{font-size:13px}
+body.pronto #drop{display:none}
+#deck{min-width:0}
+.wrap{margin:0 auto 18px;box-shadow:0 2px 10px rgba(0,0,0,.12);background:#fff;width:fit-content}
 /* ---------- slide ---------- */
 .slide{width:1280px;height:720px;position:relative;overflow:hidden;background:#fff;display:flex;flex-direction:column}
 .sh{background:var(--navy);color:#fff;padding:14px 28px 12px;border-bottom:5px solid var(--verde);display:flex;align-items:center;gap:16px}
@@ -132,8 +136,8 @@ pre.pk{font-size:9.5px;background:#fff;border:1px solid var(--linha);border-radi
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;z-index:120;display:none;max-width:80vw}
 /* apresentar */
 body.apresentando{background:#000;overflow:hidden}
-body.apresentando #top,body.apresentando #painel,body.apresentando #indice{display:none}
-body.apresentando #corpo{padding:0;max-width:none;display:block}
+body.apresentando .top,body.apresentando #lado,body.apresentando #drop{display:none!important}
+body.apresentando #layout{display:block}body.apresentando main{padding:0}
 body.apresentando .wrap{display:none;margin:0;box-shadow:none}
 body.apresentando .wrap.atual{display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}
 body.apresentando .wrap.fant{display:none!important}
@@ -145,8 +149,8 @@ body.exportando [contenteditable]:hover{box-shadow:none}
 @media print{
   @page{size:1280px 720px;margin:0}
   body{background:#fff}
-  #top,#painel,#indice,#pctrl,#toast,#modal{display:none!important}
-  #corpo{display:block;padding:0;max-width:none}
+  .top,#lado,#drop,#pctrl,#toast,#modal{display:none!important}
+  #layout{display:block}main{padding:0}
   .wrap{margin:0;box-shadow:none;zoom:1!important;page-break-after:always;break-after:page}
   .wrap.fant{display:none}
   .ia.vazio{visibility:hidden}
@@ -155,39 +159,51 @@ body.exportando [contenteditable]:hover{box-shadow:none}
 </style>
 </head>
 <body>
-<div id="top">
-  <img id="top-logo" alt="World Sports">
-  <div class="tt">RAR · World Sports<small>Reunião de Análise de Resultado · KND Aceleradora de Resultados</small></div>
-  <div class="sp"></div>
-  <button class="bt v" id="btn-ia" disabled>✦ Gerar leitura</button>
-  <button class="bt" id="btn-apres" disabled>▶ Apresentar</button>
-  <button class="bt" id="btn-pdf" disabled>PDF</button>
-  <button class="bt" id="btn-ppt" disabled>PPT</button>
-  <button class="bt" id="btn-opr" disabled>OPR</button>
+<div class="top">
+  <img id="top-logo" alt="KND" style="height:30px;display:block">
+  <div class="nome">RAR · <b>modelo narrativo</b> (slide a slide) · World Sports</div>
+  <label class="bt pri">Carregar arquivos<input id="arquivos" type="file" accept=".xlsx,.xlsm,.xls,.png,.jpg,.jpeg,.webp" multiple hidden></label>
+  <button class="bt ia so-pronto" id="btn-ia">✦ Gerar leitura (Assistente World Sports)</button>
+  <button class="bt pri so-pronto" id="btn-apres">▶ Apresentar</button>
+  <button class="bt so-pronto" id="btn-pdf">Baixar PDF</button>
+  <button class="bt so-pronto" id="btn-ppt">PowerPoint RAR</button>
+  <button class="bt so-pronto" id="btn-opr">Baixar OPR (.xlsx)</button>
 </div>
-<div id="painel">
-  <div class="card">
-    <h3>1 · Solte aqui todos os arquivos do mês</h3>
-    <div id="drop"><b>Arraste os arquivos para esta área</b> ou clique para escolher<br>
-      <small>DRE do Treasy 2026, 2025 e 2024 · Faturamento Orçado × Realizado 2026 e 2025 · Posição Bancos · OPR · Estoque · Inadimplência · prints da contabilidade (DRE, Balanço, Contratos)</small>
-      <input type="file" id="arquivos" multiple accept=".xls,.xlsx,.xlsm,.png,.jpg,.jpeg,.webp" hidden></div>
-    <ul id="lista"></ul>
-    <div id="avisos"></div>
-  </div>
-  <div class="card">
-    <h3>2 · Ajustes da apresentação</h3>
-    <div class="cfg">
-      <label>Mês da reunião<select id="cfg-mes"></select></label>
-      <label>Consultor<input id="cfg-cons" placeholder="Nome do consultor"></label>
-      <label style="grid-column:1/3">Link do agente (Assistente World Sports)<input id="cfg-agente" placeholder="https://..."></label>
-      <label style="grid-column:1/3">Contexto do mês para o agente (fatos que explicam os números)<input id="cfg-ctx" placeholder="Ex.: chegada das sementes importadas em novembro; Santos com títulos em atraso…"></label>
+<div id="layout">
+  <aside id="lado">
+    <div id="status"><p class="nada">Nenhum arquivo carregado.</p></div>
+    <h5>Cliente</h5>
+    <img id="cli-logo" alt="World Sports" style="max-width:190px;display:block;margin:2px 0 6px">
+    <h5 class="so-pronto">Mês da reunião</h5>
+    <select id="cfg-mes" class="sel so-pronto"><option>—</option></select>
+    <h5>Agente World Sports</h5>
+    <p class="hint" style="margin:0">O botão <b>✦ Gerar leitura</b> copia os dados e abre o Assistente World Sports. <a id="link-agente" href="#" target="_blank" rel="noopener">Abrir o agente ↗</a></p>
+    <h5>Contexto do mês <small id="ctx-n" style="float:right;font-weight:400">0/1500</small></h5>
+    <button class="bt mic" id="btn-mic" type="button" title="Falar o contexto (o texto é transcrito no campo abaixo)">🎤 Falar o contexto</button>
+    <p id="mic-dica" class="hint" style="margin:0 0 6px"></p>
+    <textarea id="ctx-side" maxlength="1500" class="ctx-side" placeholder="O que aconteceu na World Sports neste mês? Ex.: chegada das sementes importadas em novembro; Santos com títulos em atraso; distribuição de lucros em agosto."></textarea>
+    <p class="hint">Vai junto com os números para o Assistente World Sports explicar as variações.</p>
+    <h5 class="so-pronto">Sumário</h5><nav id="indice" class="so-pronto"></nav>
+    <p class="hint">Os textos dos slides são editáveis: clique e escreva. O slide fantasma (no fim) não sai no PDF, no PPT nem no ▶ Apresentar.</p>
+    <p class="hint">Os arquivos são lidos só neste navegador. Nada é enviado para a internet.</p>
+    <p class="hint" style="opacity:.7">Versão 11/12/2026 · World Sports · comparativo 2024–2025–2026</p>
+  </aside>
+  <main>
+    <div id="drop">
+      <h1>Solte aqui os arquivos do mês</h1>
+      <p>Modelo <b>narrativo</b>: a RAR slide a slide, com o número, a leitura e a fonte em cada página.<br>Arraste as <b>DREs do Treasy</b> (2026, 2025 e 2024), o <b>faturamento Orçado × Realizado</b> (2026 e 2025), a <b>Posição Bancos</b> e o <b>OPR</b>.</p>
+      <div class="fontes">
+        <div><b>DRE do Treasy</b>2026 com planejado e realizado; 2025 e 2024 com o realizado</div>
+        <div><b>Faturamento</b>Orçado × Realizado 2026 e 2025 (traz 2024 ao lado)</div>
+        <div><b>Posição Bancos</b>Saldos e variação de caixa 2024, 2025 e 2026</div>
+        <div><b>OPR</b>Indicadores com o comentário estratégico</div>
+        <div><b>Estoque, inadimplência e contábil</b>Quando houver; prints com "DRE", "Balanço" ou "Contratos" no nome</div>
+      </div>
+      <p class="hint">O que faltar vira um slide "informação pendente", e a apresentação sai mesmo assim. Nada é enviado para a internet.</p>
+      <label class="bt pri">Escolher arquivos<input id="arquivos2" type="file" accept=".xlsx,.xlsm,.xls,.png,.jpg,.jpeg,.webp" multiple hidden></label>
     </div>
-    <p style="font-size:11.5px;color:var(--sub);margin:10px 0 0">Os textos dos slides são editáveis: clique e escreva. O slide fantasma (no fim) mostra os dados enviados ao agente e os apontamentos; ele não sai no PDF, no PPT nem no ▶ Apresentar.</p>
-  </div>
-</div>
-<div id="corpo">
-  <nav id="indice"></nav>
-  <div id="deck"><div id="vazio">Solte os arquivos acima para montar a apresentação.</div></div>
+    <div id="deck"></div>
+  </main>
 </div>
 <div id="pctrl"><button class="bt" id="p-prev">◀</button><button class="bt" id="p-next">▶</button><button class="bt" id="p-sair">Sair</button></div>
 <div id="modal"><div class="box">
@@ -493,7 +509,7 @@ function sCapa() {
     <div class="foto" style="background-image:url('${LOGO.capa}')"></div>
     <div class="dir"><img class="lws" src="${LOGO.ws}" alt="World Sports">
       <h1>FECHAMENTO ECONÔMICO E FINANCEIRO</h1><div class="mes">${MESN[ST.mes].toUpperCase()} de ${ST.ano}</div>
-      <div class="cons">KND ACELERADORA DE RESULTADOS<b>Consultor: ${E('capa-cons', esc(ST.cfg.cons || 'Ricardo Forcenette'))}</b></div>
+      <div class="cons">KND ACELERADORA DE RESULTADOS<b>${E('capa-cons', 'Consultor: Ricardo Forcenette')}</b></div>
       <img src="${LOGO.kndEscuro}" style="width:150px;margin-top:10px" alt=""></div></div></section>`;
 }
 function sPauta() {
@@ -873,8 +889,9 @@ function listar() {
     ['DRE Treasy ' + a + ' (planejado + realizado)', !!(ST.dre[a] && ST.dre[a].temP)], ['DRE Treasy ' + (a - 1), temAno(a - 1)], ['DRE Treasy ' + (a - 2), temAno(a - 2)],
     ['Faturamento ' + a, !!ST.fatArq[a]], ['Faturamento ' + (a - 1) + ' (traz ' + (a - 2) + ')', !!ST.fatArq[a - 1]], ['Posição Bancos', !!ST.bancos], ['OPR', !!ST.opr],
     ['Estoque de revenda', !!ST.estoque], ['Inadimplência', !!ST.inad], ['DRE contábil (imagem)', !!ST.img.contabil], ['Balanço (imagem)', !!ST.img.balanco], ['Contratos (imagem)', !!ST.img.contratos]];
-  $('#lista').innerHTML = it.map(([n, ok]) => `<li class="${ok ? 'ok' : 'pd'}">${ok ? '✓' : '○'} ${n}</li>`).join('');
-  $('#avisos').innerHTML = ST.arquivos.map(x => `<div>📄 <b>${esc(x.nome)}</b> → ${esc(x.desc)}</div>`).join('') + ST.avisos.map(x => `<div class="no" style="color:var(--neg)">⚠ ${esc(x)}</div>`).join('');
+  const n = it.filter(x => x[1]).length;
+  $('#status').innerHTML = `<div class="st-h">Arquivos do mês <small style="font-weight:400;color:var(--sub)">${n} de ${it.length}</small></div><ul>${it.map(([t, ok]) => `<li class="${ok ? 'ok' : 'pd'}">${ok ? '✓' : '○'} ${t}</li>`).join('')}</ul>
+    <div class="arq">${ST.arquivos.map(x => `<div>📄 <b>${esc(x.nome)}</b> → ${esc(x.desc)}</div>`).join('')}${ST.avisos.map(x => `<div class="warn">⚠ ${esc(x)}</div>`).join('')}</div>`;
 }
 function render() {
   if (ST.ano == null) return;
@@ -891,9 +908,9 @@ function render() {
   const secs = {}; $$('#deck .slide').forEach(s => (secs[s.dataset.secao] = secs[s.dataset.secao] || []).push(s));
   $('#indice').innerHTML = Object.entries(secs).map(([sec, arr]) => `<div class="isec">${esc(sec)}</div>${arr.map(s => `<a href="#${s.id}">${esc(s.dataset.titulo)}</a>`).join('')}`).join('');
   $$('[data-ed]').forEach(el => el.addEventListener('input', () => { ST.ed[el.dataset.ed] = el.innerHTML; }));
-  escala(); ['btn-ia', 'btn-apres', 'btn-pdf', 'btn-ppt', 'btn-opr'].forEach(i => ($('#' + i).disabled = false));
+  document.body.classList.add('pronto'); escala();
 }
-function escala() { const w = $('#deck').clientWidth; const k = Math.min(1, (w - 4) / 1280); $$('.wrap').forEach(x => (x.style.zoom = document.body.classList.contains('apresentando') ? Math.min(innerWidth / 1280, innerHeight / 720) : k)); }
+function escala() { const w = $('#deck').clientWidth; const k = Math.min(1.15, (w - 4) / 1280); $$('.wrap').forEach(x => (x.style.zoom = document.body.classList.contains('apresentando') ? Math.min(innerWidth / 1280, innerHeight / 720) : k)); }
 addEventListener('resize', () => ST.ano != null && escala());
 let atual = 0; const visiveis = () => $$('.wrap:not(.fant)');
 function apresentar(on) { document.body.classList.toggle('apresentando', on); if (on) { atual = 0; irPara(0); try { document.documentElement.requestFullscreen(); } catch (e) {} } else { $$('.wrap').forEach(w => w.classList.remove('atual')); try { document.exitFullscreen(); } catch (e) {} } escala(); }
@@ -922,26 +939,40 @@ function copiar(t) { const ta = document.createElement('textarea'); ta.value = t
 
 // ================================================================ início
 function init() {
-  $('#top-logo').src = LOGO.wsBranco;
-  ST.cfg.cons = mem.get('cons', 'Ricardo Forcenette'); ST.cfg.agente = mem.get('agente', '') || AGENTE_PADRAO; ST.cfg.ctx = '';
-  $('#cfg-cons').value = ST.cfg.cons; $('#cfg-agente').value = ST.cfg.agente;
-  $('#cfg-cons').oninput = e => { ST.cfg.cons = e.target.value; mem.set('cons', e.target.value); delete ST.ed['capa-cons']; render(); };
-  $('#cfg-agente').oninput = e => { ST.cfg.agente = e.target.value.trim() || AGENTE_PADRAO; mem.set('agente', e.target.value.trim()); };
-  $('#cfg-ctx').oninput = e => { ST.cfg.ctx = e.target.value; };
+  $('#top-logo').src = LOGO.kndEscuro; $('#cli-logo').src = LOGO.ws;
+  ST.cfg.agente = AGENTE_PADRAO; ST.cfg.ctx = ''; $('#link-agente').href = AGENTE_PADRAO;
+  $('#ctx-side').addEventListener('input', e => { ST.cfg.ctx = e.target.value; $('#ctx-n').textContent = `${e.target.value.length}/1500`; const f = document.getElementById('fantasma'); if (f) f.outerHTML = sFantasma(); });
+  // ditado do contexto: reconhecimento de voz do navegador; sem ele, o ditado do sistema
+  (() => {
+    const btn = $('#btn-mic'), campo = $('#ctx-side'), ua = navigator.userAgent, mac = /Mac|iPhone|iPad/.test(navigator.platform || ua);
+    const atalho = mac ? 'aperte a tecla Fn duas vezes (ou 🎤 no teclado)' : 'aperte Windows + H';
+    const semServico = !!navigator.brave || /OPR\/|Opera|Firefox|FxiOS/.test(ua), SR = semServico ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
+    const ditadoSistema = msg => { campo.focus(); $('#mic-dica').innerHTML = `${msg ? msg + ' ' : ''}Use o ditado do computador: com o cursor no campo, <b>${atalho}</b> e fale.`; };
+    if (!SR) { btn.onclick = () => ditadoSistema('Este navegador não tem ditado próprio.'); return; }
+    let rec = null, base = '';
+    btn.onclick = () => {
+      if (rec) return rec.stop();
+      rec = new SR(); rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true; base = campo.value ? campo.value.replace(/\s*$/, ' ') : '';
+      rec.onresult = e => { let fim = '', parcial = ''; for (let i = 0; i < e.results.length; i++) (e.results[i].isFinal ? (fim += e.results[i][0].transcript) : (parcial += e.results[i][0].transcript)); campo.value = (base + fim + parcial).slice(0, 1500); };
+      rec.onerror = e => { if (e.error === 'not-allowed') $('#mic-dica').innerHTML = 'O navegador bloqueou o microfone: clique no cadeado ao lado do endereço e permita o microfone.'; else if (['network', 'service-not-allowed', 'language-not-supported'].includes(e.error)) ditadoSistema('O serviço de voz do navegador não respondeu.'); };
+      rec.onend = () => { rec = null; btn.classList.remove('on'); btn.textContent = '🎤 Falar o contexto'; campo.dispatchEvent(new Event('input')); };
+      try { rec.start(); btn.classList.add('on'); btn.textContent = '■ Parar de gravar'; $('#mic-dica').textContent = ''; } catch (err) { rec = null; ditadoSistema(''); }
+    };
+  })();
   $('#cfg-mes').onchange = e => { ST.mesManual = +e.target.value; ST.mes = +e.target.value; ST.ed = {}; render(); };
-  const inp = $('#arquivos'), dz = $('#drop');
-  dz.onclick = () => inp.click(); inp.onchange = () => inp.files.length && processar([...inp.files]);
+  const dz = $('#drop');
+  ['#arquivos', '#arquivos2'].forEach(id => { const inp = $(id); inp.onchange = () => { if (inp.files.length) processar([...inp.files]); inp.value = ''; }; });
   ['dragover', 'dragenter'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || e.target === dz) dz.classList.remove('over'); }));
   document.addEventListener('drop', e => { const f = [...e.dataTransfer.files]; if (f.length) processar(f); });
   $('#btn-apres').onclick = () => apresentar(true); $('#p-prev').onclick = () => irPara(atual - 1); $('#p-next').onclick = () => irPara(atual + 1); $('#p-sair').onclick = () => apresentar(false);
   $('#btn-pdf').onclick = baixarPDF; $('#btn-ppt').onclick = baixarPPT; $('#btn-opr').onclick = baixarOPR;
-  $('#btn-ia').onclick = () => { const t = PROMPT + pacote(); $('#m-dados').value = t; $('#m-info').textContent = t.length.toLocaleString('pt-BR') + ' caracteres'; $('#modal').classList.add('on'); const ok = copiar(t); $('#m-msg').textContent = ok ? '✓ Dados copiados. Abra o agente e cole.' : ''; };
+  $('#btn-ia').onclick = () => { const t = PROMPT + pacote(); $('#m-dados').value = t; $('#m-info').textContent = t.length.toLocaleString('pt-BR') + ' caracteres'; $('#modal').classList.add('on'); const ok = copiar(t); $('#m-msg').textContent = ok ? '✓ Dados copiados. No agente, cole (Ctrl+V) e envie; depois cole a resposta aqui.' : 'Clique em Copiar dados.'; if (ok) window.open(AGENTE_PADRAO, '_blank', 'noopener'); };
   $('#m-copiar').onclick = () => { const ok = copiar($('#m-dados').value); $('#m-copiar').textContent = ok ? 'Copiado ✓' : 'Selecione e copie (Ctrl+C)'; };
-  $('#m-abrir').onclick = () => { if (!ST.cfg.agente) return alert('Informe o link do agente em "Ajustes da apresentação".'); window.open(ST.cfg.agente, '_blank', 'noopener'); };
+  $('#m-abrir').onclick = () => window.open(AGENTE_PADRAO, '_blank', 'noopener');
   $('#m-fechar').onclick = () => $('#modal').classList.remove('on');
   $('#m-aplicar').onclick = () => { const n = aplicarResposta($('#m-resp').value); if (!n) { $('#m-msg').textContent = 'Não encontrei os marcadores [RESUMO], [OPR]… na resposta.'; return; } $('#modal').classList.remove('on'); render(); toast(`✓ Leitura aplicada (${n} blocos)${ST.ia.APONTAMENTOS ? ' · apontamentos no slide fantasma' : ''}`); };
-  if (typeof XLSX === 'undefined') $('#avisos').innerHTML = '<div style="color:var(--neg)">⚠ A biblioteca de leitura de planilhas não carregou. Verifique a conexão com a internet e recarregue a página.</div>';
+  if (typeof XLSX === 'undefined') $('#status').innerHTML = '<p class="nada" style="color:var(--neg)">⚠ A biblioteca de leitura de planilhas não carregou. Verifique a internet e recarregue a página.</p>';
 }
 init();
 </script>
