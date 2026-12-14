@@ -95,7 +95,7 @@ table.opr-ed [contenteditable]{display:inline-block;min-width:24px}table.opr-ed 
 .quadro .qg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.qd{background:#fff;border:1px solid var(--linha);border-radius:10px;padding:10px 12px}
 .qd small{display:block;font-size:11.5px;color:var(--sub);font-weight:600}.qd b{display:block;font-size:24px;color:var(--navy);margin-top:2px;white-space:nowrap}.qd span{font-size:11px;color:var(--sub)}
 .qd.real{border:2px solid var(--navy)}.qd.pos b{color:var(--pos)}.qd.neg b{color:var(--neg)}
-.pontos{display:flex;flex-direction:column;gap:14px;flex:1;justify-content:center}.ponto{display:flex;gap:18px;align-items:flex-start;border:1px solid var(--linha);border-left:6px solid var(--verde);border-radius:12px;padding:14px 18px;background:#fbfcfe}
+.pontos{display:flex;flex-direction:column;gap:14px;flex:1;min-height:0;overflow:hidden;justify-content:center}.ponto{display:flex;gap:18px;align-items:flex-start;border:1px solid var(--linha);border-left:6px solid var(--verde);border-radius:12px;padding:14px 18px;background:#fbfcfe}
 .ponto .pn{flex:none;width:46px;height:46px;border-radius:50%;background:var(--navy);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center}.ponto .pc{flex:1;min-width:0}.ponto .pt{font-weight:700;color:var(--navy);line-height:1.3}
 .evs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.ev{border:1px solid var(--linha);border-radius:8px;padding:4px 10px;background:#fff}.ev small{display:block;font-size:10.5px;color:var(--sub)}.ev b{font-size:15px;color:var(--navy)}.ev.neg b{color:var(--neg)}.ev.pos b{color:var(--pos)}.ev.ama b{color:#9a6b00;font-size:13px}
 .pq{border:1px solid var(--linha);border-radius:10px;background:#fbfcfe;padding:8px 12px}.pqh{font-size:11.5px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}.pqt{font-size:13px;line-height:1.45}
@@ -859,22 +859,29 @@ function numsPonte() {
   return { a, rec: [V(a - 1, K.REC), V(a, K.REC)], vari: [V(a - 1, K.VAR), V(a, K.VAR)], fix: [V(a - 1, K.FIX), V(a, K.FIX)], mc: [V(a - 1, K.MC), V(a, K.MC)], eb: [V(a - 1, K.EBITDA), V(a, K.EBITDA)], res: [V(a - 1, K.RES), V(a, K.RES)],
     ded: d(K.DED), c31: d('31'), c32: d('32'), c33: d('33'), imp: imp ? [V(a - 1, imp), V(a, imp)] : null, proj: proj ? [V(a - 1, proj), V(a, proj)] : null, pes: d('21') };
 }
-function evidencia(txt) {
-  if (!temAno(ST.ano) || !temAno(ST.ano - 1)) return '';
-  const n = numsPonte(), t = semAc(txt), a = n.a, ch = (r, v, c = '') => `<div class="ev ${c}"><small>${r}</small><b>${v}</b></div>`, out = [];
+const CATS = [['real', /realidade|mesma|cresceu mais|aumentaram mais/g], ['var', /variave|importa|desloc|direto|materia|cpv|margem/g], ['proj', /projeto|centro|orcar|orcamento|acompanhar|treasy|contrato/g], ['fix', /fixo|pessoal|folha/g], ['caixa', /caixa|distribu|invest|green/g]];
+function categoria(txt, usadas) {
+  const t = semAc(txt); let best = null, bn = 0;
+  CATS.forEach(([c, re]) => { const n = (t.match(re) || []).length; if (n > bn) { bn = n; best = c; } });
+  if (/realidade|mesma/.test(t) && !usadas.has('real')) best = 'real';
+  if (!best || usadas.has(best)) return null; usadas.add(best); return best;
+}
+function evidencia(cat) {
+  if (!cat || !temAno(ST.ano) || !temAno(ST.ano - 1)) return '';
+  const n = numsPonte(), a = n.a, ch = (r, v, c = '') => `<div class="ev ${c}"><small>${r}</small><b>${v}</b></div>`, out = [];
   const pr = (x, y) => (x ? y / x : null);
-  if (/realidade|receita|mesma/.test(t)) out.push(ch(`Receita ${a - 1}→${a}`, P(dp(n.rec[1], n.rec[0])), 'pos'), ch('Gastos variáveis', P(dp(n.vari[1], n.vari[0])), 'neg'), ch('EBITDA', P(dp(n.eb[1], n.eb[0])), n.eb[1] < n.eb[0] ? 'neg' : 'pos'));
-  else if (/variave|importa|desloc|direto|materia/.test(t)) { if (n.imp) out.push(ch('Material direto importado', '+' + curto(n.imp[1] - n.imp[0]), 'neg')); out.push(ch('CPV nacional', (n.c31 >= 0 ? '+' : '') + curto(n.c31), n.c31 > 0 ? 'neg' : 'pos'), ch('Deslocamento', (n.c33 >= 0 ? '+' : '') + curto(n.c33), n.c33 > 0 ? 'neg' : 'pos'), ch('Margem de contribuição', `${P(pr(n.rec[0], n.mc[0]), false)} → ${P(pr(n.rec[1], n.mc[1]), false)}`, 'neg')); }
-  else if (/projeto|centro/.test(t)) { if (n.proj) out.push(ch(`Receita de projetos ${a}`, `${curto(n.proj[1])} (${P(dp(n.proj[1], n.proj[0]))})`)); out.push(ch('Resultado por projeto / centro', 'ainda não medido · ajustar com Treasy', 'ama')); }
-  else if (/fixo|pessoal|folha/.test(t)) out.push(ch('Gastos fixos', `+${curto(n.fix[1] - n.fix[0])} (${P(dp(n.fix[1], n.fix[0]))})`, 'neg'), ch('Pessoal', '+' + curto(n.pes), 'neg'));
-  else if (/caixa|distribu|invest/.test(t)) out.push(ch(`Resultado de caixa ${a}`, curto(n.res[1]), n.res[1] < 0 ? 'neg' : 'pos'), ch('EBITDA (operação)', curto(n.eb[1])));
-  return out.length ? `<div class="evs">${out.slice(0, 5).join('')}</div>` : '';
+  if (cat === 'real') out.push(ch(`Receita ${a - 1}→${a}`, P(dp(n.rec[1], n.rec[0])), 'pos'), ch('Gastos variáveis', P(dp(n.vari[1], n.vari[0])), 'neg'), ch('Gastos fixos', P(dp(n.fix[1], n.fix[0])), 'neg'), ch('EBITDA', P(dp(n.eb[1], n.eb[0])), n.eb[1] < n.eb[0] ? 'neg' : 'pos'));
+  else if (cat === 'var') { if (n.imp) out.push(ch('Material direto importado', '+' + curto(n.imp[1] - n.imp[0]), 'neg')); out.push(ch('CPV nacional', (n.c31 >= 0 ? '+' : '') + curto(n.c31), n.c31 > 0 ? 'neg' : 'pos'), ch('Deslocamento', (n.c33 >= 0 ? '+' : '') + curto(n.c33), n.c33 > 0 ? 'neg' : 'pos'), ch('Margem de contribuição', `${P(pr(n.rec[0], n.mc[0]), false)} → ${P(pr(n.rec[1], n.mc[1]), false)}`, 'neg')); }
+  else if (cat === 'proj') { if (n.proj) out.push(ch(`Receita de projetos ${a}`, `${curto(n.proj[1])} (${P(dp(n.proj[1], n.proj[0]))})`)); out.push(ch('Resultado por projeto / centro', 'ainda não medido · ajustar com Treasy', 'ama')); }
+  else if (cat === 'fix') out.push(ch('Gastos fixos', `+${curto(n.fix[1] - n.fix[0])} (${P(dp(n.fix[1], n.fix[0]))})`, 'neg'), ch('Pessoal', '+' + curto(n.pes), 'neg'));
+  else if (cat === 'caixa') out.push(ch(`Resultado de caixa ${a}`, curto(n.res[1]), n.res[1] < 0 ? 'neg' : 'pos'), ch('EBITDA (operação)', curto(n.eb[1])));
+  return out.length ? `<div class="evs">${out.join('')}</div>` : '';
 }
 function sPontos() {
   const L = (ST.cfg.pontos || '').split(/\n+/).map(x => x.replace(/^\s*[-•\d.)]+\s*/, '').trim()).filter(Boolean);
   if (!L.length) return '';
-  const fs = L.length <= 3 ? 22 : L.length <= 5 ? 18 : 15;
-  const corpo = `<div class="pontos">${L.slice(0, 7).map((p, i) => `<div class="ponto"><div class="pn">${i + 1}</div><div class="pc"><div class="pt" style="font-size:${fs}px">${E('pt-' + i, esc(p))}</div>${evidencia(p)}</div></div>`).join('')}</div>`;
+  const tam = L.join('').length, fs = L.length <= 3 && tam < 300 ? 22 : tam < 500 ? 18 : 16, us = new Set();
+  const corpo = `<div class="pontos">${L.slice(0, 7).map((p, i) => `<div class="ponto"><div class="pn">${i + 1}</div><div class="pc"><div class="pt" style="font-size:${fs}px">${E('pt-' + i, esc(p))}</div>${evidencia(categoria(p, us))}</div></div>`).join('')}</div>`;
   return slide('pontos', 'Abertura', 'Pontos de Atenção KND', `Leitura do consultor · ${mesTxt()} · acumulado jan–${MES[ST.mes]} ${ST.ano} × ${ST.ano - 1}`, corpo);
 }
 function sPonte() {
@@ -1071,6 +1078,7 @@ function render() {
   let n = 0; $$('#deck .slide').forEach(s => { if (!s.classList.contains('fantasma')) { n++; const p = s.querySelector('.pg'); if (p) p.textContent = n; } });
   const secs = {}; $$('#deck .slide').forEach(s => (secs[s.dataset.secao] = secs[s.dataset.secao] || []).push(s));
   $('#indice').innerHTML = Object.entries(secs).map(([sec, arr]) => `<div class="isec">${esc(sec)}</div>${arr.map(s => `<a href="#${s.id}">${esc(s.dataset.titulo)}</a>`).join('')}`).join('');
+  const pts = document.querySelector('#pontos .pontos'); if (pts) { let f = parseFloat(pts.querySelector('.pt').style.fontSize) || 18, g = 14; while (pts.scrollHeight > pts.clientHeight + 1 && f > 11) { f -= 1; g = Math.max(5, g - 1.5); pts.style.gap = g + 'px'; pts.querySelectorAll('.pt').forEach(x => (x.style.fontSize = f + 'px')); pts.querySelectorAll('.ponto').forEach(x => (x.style.padding = Math.max(6, g) + 'px 16px')); } }
   $$('[data-ed]').forEach(el => el.addEventListener('input', () => { ST.ed[el.dataset.ed] = el.innerHTML; }));
   document.body.classList.add('pronto'); escala();
 }
