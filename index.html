@@ -108,7 +108,7 @@ table.opr-ed [contenteditable]{display:inline-block;min-width:24px}table.opr-ed 
 .cont td{padding:2.6px 7px;text-align:right;border-bottom:1px solid #edf0f5;white-space:nowrap;font-variant-numeric:tabular-nums}.cont td.l{text-align:left;color:#2a3242}.cont td.av{color:#8a93a6;font-size:.86em;padding:2.6px 5px;border-right:1px solid #e3e8f1}.cont td.tt{font-weight:700;background:#f4f7fc}.cont td.ng{color:#b3242f}
 .cont tr.cr td{font-weight:700;color:var(--navy)}.cont tr.ct td{font-weight:700;background:#eaf0f9;color:var(--navy);border-top:1px solid #c9d6ee}.cont tr.ct td.tt{background:#dfe8f6}.cont tr.ct td.ng{color:#b3242f}
 .cont tr.cf td{font-weight:800;background:var(--navy);color:#fff;border-bottom:1px solid #2a4a8a}.cont tr.cf td.av{color:#c9d6ee}.cont tr.cf td.tt{background:#0a1d47}.cont tr.cf td.ng{color:#ffb4bb}
-.cont.bal{font-size:12px}.cont.bal td{padding:5.5px 6px}.cont.bal th{padding:7px 6px}.cont.bal td.l{white-space:normal;line-height:1.2}.cont-nota{margin-top:auto;font-size:10.5px;color:var(--sub)}
+.cont.bal{font-size:11.2px}.cont.bal td{padding:1.8px 7px}.cont.bal tr.sep td{padding:0;height:6px;border:0;background:#fff}.cont-nota{margin-top:auto;font-size:10.5px;color:var(--sub)}
 .kpi.cx{padding:14px 16px}.kpi.cx.atual{border:2px solid var(--navy);background:#f5f8fd}
 .cxl{display:flex;align-items:center;gap:10px;margin:8px 0}.cxl small{display:block;font-size:11px;color:var(--sub);white-space:nowrap}.cxl b{font-size:19px;color:var(--navy);white-space:nowrap}.cxl .seta{font-size:22px;color:#9aa3b5}
 .cxv{font-size:17px;font-weight:800;margin-bottom:2px}
@@ -1006,13 +1006,13 @@ function sContabilDRE() {
 }
 function sContabilBalanco() {
   const C = ST.cont; if (!C || !C.bal) return sImagem('balanco', '4. Resultado contábil', 'Balanço Patrimonial · Grupo World', 'balanco', 'Solte a planilha da contabilidade (Grupo World consolidado) ou o print do balanço com "Balanço" no nome.');
-  const B = C.bal, ip = B.rows.findIndex(r => /^PASSIVO$/.test(norm(r.nome)));
-  const at = ip > 0 ? B.rows.slice(0, ip) : B.rows, ps = ip > 0 ? B.rows.slice(ip) : [];
-  const tab = (rows, tit) => `<table class="cont bal"><thead><tr><th class="l">${tit}</th>${B.cols.map((c, j) => `<th class="${j === B.cols.length - 1 ? 'tt' : ''}">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => { const n = norm(r.nome), cls = r.niv <= 1 || /^PATRIMONIO LIQUIDO/.test(n) ? 'cf' : r.niv <= 3 ? 'ct' : '';
-      return `<tr class="${cls}"><td class="l" style="padding-left:${r.niv <= 1 ? 8 : r.niv <= 3 ? 14 : 26}px">${E('cb-' + tit.slice(0, 1) + i, esc(r.nome))}</td>${r.v.map((v, j) => `<td class="${j === r.v.length - 1 ? 'tt' : ''}${v < 0 ? ' ng' : ''}">${N2(v)}</td>`).join('')}</tr>`; }).join('')}</tbody></table>`;
-  const tA = at[0] && at[0].v[at[0].v.length - 1], tP = ps[0] && ps[0].v[ps[0].v.length - 1], fecha = tA != null && tP != null && Math.abs(tA - tP) < 1;
-  const corpo = `<div class="row f1" style="align-items:flex-start"><div class="col f1">${tab(at, 'Ativo')}</div><div class="col f1">${tab(ps, 'Passivo e patrimônio líquido')}</div></div>
-   <div class="cont-nota">${tA != null && tP != null ? `<span class="badge ${fecha ? 'ok' : 'no'}" style="padding:2px 8px;font-size:11px">${fecha ? '✓ Ativo = Passivo' : '⚠ Ativo ≠ Passivo'}: R$ ${nf2.format(tA)}</span> · ` : ''}Valores em R$ · acumulado ${esc(C.periodo)} · fonte: contabilidade</div>`;
+  const B = C.bal, at = B.rows.find(r => /^ATIVO$/.test(norm(r.nome))), ps = B.rows.find(r => /^PASSIVO$/.test(norm(r.nome))), base = at ? at.v : null, k = B.cols.length - 1;
+  const linhas = B.rows.map((r, i) => { const n = norm(r.nome), sec = /^(ATIVO|PASSIVO)$/.test(n) || /^PATRIMONIO LIQUIDO/.test(n), sub = !sec && r.niv <= 3;
+      const sep = i && /^PASSIVO$/.test(n) ? '<tr class="sep"><td colspan="99"></td></tr>' : '';
+      return sep + `<tr class="${sec ? 'cf' : sub ? 'ct' : ''}"><td class="l" style="padding-left:${sec ? 8 : sub ? 16 : 30}px">${E('cb-' + i, esc(r.nome))}</td>${r.v.map((v, j) => { const av = base && base[j] && v ? v / base[j] : null; return `<td class="${j === k ? 'tt' : ''}${v < 0 ? ' ng' : ''}">${N2(v)}</td><td class="av">${av == null ? '' : nf1.format(av * 100) + '%'}</td>`; }).join('')}</tr>`; }).join('');
+  const tA = at && at.v[k], tP = ps && ps.v[k], fecha = tA != null && tP != null && Math.abs(tA - tP) < 1;
+  const corpo = `<table class="cont bal"><thead><tr><th class="l">Contas</th>${B.cols.map((c, j) => `<th class="${j === k ? 'tt' : ''}">${esc(c)}</th><th class="av">AV</th>`).join('')}</tr></thead><tbody>${linhas}</tbody></table>
+   <div class="cont-nota">${tA != null && tP != null ? `<span class="badge ${fecha ? 'ok' : 'no'}" style="padding:2px 8px;font-size:11px">${fecha ? '✓ Ativo = Passivo' : '⚠ Ativo ≠ Passivo'}: R$ ${nf2.format(tA)}</span> · ` : ''}Valores em R$ · posição acumulada ${esc(C.periodo)} · AV = % do ativo total de cada empresa · fonte: contabilidade</div>`;
   return slide('balanco', '4. Resultado contábil', 'Balanço Patrimonial · Grupo World', `Contábil · posição acumulada ${esc(C.periodo)} · ${B.cols.slice(0, -1).map(esc).join(', ')} e total`, corpo);
 }
 function sImagem(id, sec, tit, alvo, txt) { return slide(id, sec, tit, '', ST.img[alvo] ? `<div class="imgfull"><img src="${ST.img[alvo]}" alt=""></div>` : pendente('Aguardando o arquivo da contabilidade', txt)); }
