@@ -104,6 +104,11 @@ table.opr-ed [contenteditable]{display:inline-block;min-width:24px}table.opr-ed 
 .opr .op-st{width:14px;padding-right:0}.opr .op-st span{display:inline-block;width:12px;height:12px;border-radius:50%}.opr .op-ind{font-weight:600;color:var(--navy);max-width:360px;white-space:normal;line-height:1.25}.opr .op-v{font-weight:800;color:var(--navy);font-size:1.08em}.opr .op-c{text-align:center}
 .op-p{display:inline-block;min-width:70px;text-align:center;border-radius:12px;padding:2px 8px;font-weight:700;font-size:.92em}.op-p.ok{background:#e3f4ea;color:#1f7a43}.op-p.no{background:#fbe5e7;color:#b3242f}.op-n{color:#a3abbb}
 .opr .op-com{white-space:normal;font-size:.82em;color:#3a4357;max-width:330px;line-height:1.3}.op-leg{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 3px 0 6px;vertical-align:middle}
+.cont{border-collapse:separate;border-spacing:0;width:100%;font-size:11.2px}.cont th{background:var(--navy);color:#fff;font-weight:700;padding:6px 7px;text-align:right;white-space:nowrap}.cont th.l{text-align:left}.cont th.av{background:#1b3b78;color:#c9d6ee;font-weight:500;font-size:.85em;padding:6px 5px}.cont th.tt{background:#123069}
+.cont td{padding:2.6px 7px;text-align:right;border-bottom:1px solid #edf0f5;white-space:nowrap;font-variant-numeric:tabular-nums}.cont td.l{text-align:left;color:#2a3242}.cont td.av{color:#8a93a6;font-size:.86em;padding:2.6px 5px;border-right:1px solid #e3e8f1}.cont td.tt{font-weight:700;background:#f4f7fc}.cont td.ng{color:#b3242f}
+.cont tr.cr td{font-weight:700;color:var(--navy)}.cont tr.ct td{font-weight:700;background:#eaf0f9;color:var(--navy);border-top:1px solid #c9d6ee}.cont tr.ct td.tt{background:#dfe8f6}.cont tr.ct td.ng{color:#b3242f}
+.cont tr.cf td{font-weight:800;background:var(--navy);color:#fff;border-bottom:1px solid #2a4a8a}.cont tr.cf td.av{color:#c9d6ee}.cont tr.cf td.tt{background:#0a1d47}.cont tr.cf td.ng{color:#ffb4bb}
+.cont.bal{font-size:12px}.cont.bal td{padding:5.5px 6px}.cont.bal th{padding:7px 6px}.cont.bal td.l{white-space:normal;line-height:1.2}.cont-nota{margin-top:auto;font-size:10.5px;color:var(--sub)}
 .kpi.cx{padding:14px 16px}.kpi.cx.atual{border:2px solid var(--navy);background:#f5f8fd}
 .cxl{display:flex;align-items:center;gap:10px;margin:8px 0}.cxl small{display:block;font-size:11px;color:var(--sub);white-space:nowrap}.cxl b{font-size:19px;color:var(--navy);white-space:nowrap}.cxl .seta{font-size:22px;color:#9aa3b5}
 .cxv{font-size:17px;font-weight:800;margin-bottom:2px}
@@ -286,6 +291,7 @@ function classificar(wb) {
   if (nomes.includes('CONSOLIDADO') && nomes.some(n => /CONTRATO FIXO/.test(n))) return 'fat';
   if (nomes.some(n => /^BANCOS \d{4}/.test(n))) return 'bancos';
   if (nomes.some(n => /POSICAO ESTOQUE/.test(n))) return 'estoque';
+  for (const sn of wb.SheetNames) { const t = aoa(wb.Sheets[sn]).slice(0, 80).map(l => norm((l || [])[0])); if (t.some(x => /^BALANCO PATRIMONIAL/.test(x)) && t.some(x => /^DEMONSTRACAO DO RESULTADO/.test(x)) && t.includes('CONTAS')) return 'contabil'; }
   if (nomes.includes('BASE') && nomes.includes('RESUMO')) return 'inad';
   { const sb = wb.SheetNames.find(n => norm(n) === 'BASE'); if (sb) { const H = (aoa(wb.Sheets[sb]).slice(0, 6).find(l => l && l.some(v => norm(v) === 'CLIENTE')) || []).map(norm); if (H.includes('VALOR') && H.some(t => /^ATRASO|^VENC/.test(t))) return 'inad'; } }
   for (const sn of wb.SheetNames) { const r = aoa(wb.Sheets[sn]).slice(0, 8); if (r.some(l => l && norm(l[0]) === 'INDICADOR')) return 'opr'; }
@@ -395,6 +401,25 @@ function lerEstoque(wb) {
   return out;
 }
 // ---------- Inadimplência ----------
+// ---------- contábil (Grupo World: DRE e balanço por empresa)
+function lerContabil(wb) {
+  let melhor = null;
+  for (const sn of wb.SheetNames) {
+    const L = aoa(wb.Sheets[sn]); const hs = []; L.forEach((l, i) => { if (l && norm(l[0]) === 'CONTAS') hs.push(i); });
+    if (!hs.length) continue;
+    const per = (L.flat().map(v => String(v || '')).find(v => /ACUMULADO\s+\d{2}-\d{4}/i.test(v)) || '').replace(/.*ACUMULADO\s+/i, '');
+    const chave = per ? +per.slice(3) * 100 + +per.slice(0, 2) : 0;
+    const bloco = (hi, fim) => { const H = L[hi].map(v => String(v || '').trim()); const cols = []; H.forEach((h, j) => { if (j && h && !/^A\.?V/i.test(norm(h))) cols.push([h, j]); });
+      const rows = []; for (let r = hi + 1; r < fim; r++) { const l = L[r]; if (!l || l[0] == null || !String(l[0]).trim()) continue; const raw = String(l[0]); if (/^(DEMONSTRA|ACUMULADO|BALAN)/.test(norm(raw)) || norm(raw) === 'CONTAS') break;
+        rows.push({ nome: raw.trim(), niv: raw.length - raw.trimStart().length, v: cols.map(([, j]) => (typeof l[j] === 'number' ? l[j] : null)) }); }
+      return { cols: cols.map(c => c[0]), rows }; };
+    const ib = hs.findIndex(i => L.slice(Math.max(0, i - 4), i).some(l => l && /^BALANCO/.test(norm(l[0]))));
+    const id = hs.findIndex(i => L.slice(Math.max(0, i - 4), i).some(l => l && /^DEMONSTRACAO/.test(norm(l[0]))));
+    const res = { periodo: per, chave, bal: ib >= 0 ? bloco(hs[ib], hs[ib + 1] || L.length) : null, dre: id >= 0 ? bloco(hs[id], hs[id + 1] || L.length) : null };
+    if (!melhor || chave > melhor.chave) melhor = res;
+  }
+  return melhor;
+}
 function lerInad(wb) {
   const sb = wb.SheetNames.find(n => norm(n) === 'BASE'), sr = wb.SheetNames.find(n => norm(n) === 'RESUMO') || wb.SheetNames.find(n => norm(n) !== 'BASE');
   const L = aoa(wb.Sheets[sb]); const hr = L.findIndex(l => l && l.some(v => norm(v) === 'CLIENTE')); const H = (L[hr] || []).map(norm);
@@ -428,6 +453,7 @@ async function processar(files) {
       else if (tipo === 'bancos') { ST.bancos = lerBancos(wb); reg(f.name, 'Posição Bancos ' + Object.keys(ST.bancos).join(', ')); }
       else if (tipo === 'opr') { ST.opr = lerOPR(wb); reg(f.name, 'OPR · ' + (ST.opr.periodo || ST.opr.aba)); }
       else if (tipo === 'estoque') { ST.estoque = lerEstoque(wb); reg(f.name, 'Estoque de revenda ' + Object.keys(ST.estoque).join(', ')); }
+      else if (tipo === 'contabil') { ST.cont = lerContabil(wb); reg(f.name, `Contábil · ${ST.cont.periodo} · DRE e balanço por empresa`); }
       else if (tipo === 'inad') { ST.inad = lerInad(wb); reg(f.name, `Inadimplência · ${ST.inad.tit.length} títulos`); }
       else { ST.avisos.push(`"${f.name}": não reconheci o formato.`); }
     } catch (e) { console.error(e); ST.avisos.push(`"${f.name}": erro ao ler (${e.message}).`); }
@@ -966,6 +992,29 @@ function sGrupo(G) {
   return s1 + s2;
 }
 // ---------------------------------------------------------------- contábil, contratos, KPIs, foco, fim
+// ---------- slides contábeis nativos
+const N2 = v => (v == null || Math.abs(v) < 0.005 ? '–' : (v < 0 ? '(' + nf2.format(-v) + ')' : nf2.format(v)));
+function sContabilDRE() {
+  const C = ST.cont; if (!C || !C.dre) return sImagem('contabil', '4. Resultado contábil', 'Demonstrativo do Resultado do Exercício · Grupo World', 'contabil', 'Solte a planilha da contabilidade (Grupo World consolidado) ou o print da DRE com "DRE" no nome.');
+  const D = C.dre, rb = D.rows.find(r => /^RECEITA BRUTA/.test(norm(r.nome))), ok = !!rb;
+  const linha = (r, i) => { const n = norm(r.nome), tot = /^\(=\)/.test(r.nome.trim()), fin = /LUCRO DO PERIODO|LUCRO AJUSTADO|^EBITDA/.test(n), topo = /^RECEITA BRUTA/.test(n);
+    const cls = fin ? 'cf' : tot ? 'ct' : topo ? 'cr' : '';
+    return `<tr class="${cls}"><td class="l">${E('cd-' + i, esc(r.nome.replace(/\s+\*$/, ' *')))}</td>${r.v.map((v, j) => { const av = ok && rb.v[j] ? (v || 0) / rb.v[j] : null; return `<td class="${j === r.v.length - 1 ? 'tt' : ''}${v < 0 ? ' ng' : ''}">${N2(v)}</td><td class="av">${av == null || !v ? '' : nf1.format(av * 100) + '%'}</td>`; }).join('')}</tr>`; };
+  const corpo = `<table class="cont"><thead><tr><th class="l">Contas</th>${D.cols.map((c, j) => `<th class="${j === D.cols.length - 1 ? 'tt' : ''}">${esc(c)}</th><th class="av">AV</th>`).join('')}</tr></thead><tbody>${D.rows.map(linha).join('')}</tbody></table>
+   <div class="cont-nota">Valores em R$ · acumulado ${esc(C.periodo)} · AV = % da receita bruta de cada empresa · negativos entre parênteses · fonte: contabilidade</div>`;
+  return slide('contabil', '4. Resultado contábil', 'Demonstrativo do Resultado do Exercício · Grupo World', `Contábil · acumulado ${esc(C.periodo)} · ${D.cols.slice(0, -1).map(esc).join(', ')} e total`, corpo);
+}
+function sContabilBalanco() {
+  const C = ST.cont; if (!C || !C.bal) return sImagem('balanco', '4. Resultado contábil', 'Balanço Patrimonial · Grupo World', 'balanco', 'Solte a planilha da contabilidade (Grupo World consolidado) ou o print do balanço com "Balanço" no nome.');
+  const B = C.bal, ip = B.rows.findIndex(r => /^PASSIVO$/.test(norm(r.nome)));
+  const at = ip > 0 ? B.rows.slice(0, ip) : B.rows, ps = ip > 0 ? B.rows.slice(ip) : [];
+  const tab = (rows, tit) => `<table class="cont bal"><thead><tr><th class="l">${tit}</th>${B.cols.map((c, j) => `<th class="${j === B.cols.length - 1 ? 'tt' : ''}">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => { const n = norm(r.nome), cls = r.niv <= 1 || /^PATRIMONIO LIQUIDO/.test(n) ? 'cf' : r.niv <= 3 ? 'ct' : '';
+      return `<tr class="${cls}"><td class="l" style="padding-left:${r.niv <= 1 ? 8 : r.niv <= 3 ? 14 : 26}px">${E('cb-' + tit.slice(0, 1) + i, esc(r.nome))}</td>${r.v.map((v, j) => `<td class="${j === r.v.length - 1 ? 'tt' : ''}${v < 0 ? ' ng' : ''}">${N2(v)}</td>`).join('')}</tr>`; }).join('')}</tbody></table>`;
+  const tA = at[0] && at[0].v[at[0].v.length - 1], tP = ps[0] && ps[0].v[ps[0].v.length - 1], fecha = tA != null && tP != null && Math.abs(tA - tP) < 1;
+  const corpo = `<div class="row f1" style="align-items:flex-start"><div class="col f1">${tab(at, 'Ativo')}</div><div class="col f1">${tab(ps, 'Passivo e patrimônio líquido')}</div></div>
+   <div class="cont-nota">${tA != null && tP != null ? `<span class="badge ${fecha ? 'ok' : 'no'}" style="padding:2px 8px;font-size:11px">${fecha ? '✓ Ativo = Passivo' : '⚠ Ativo ≠ Passivo'}: R$ ${nf2.format(tA)}</span> · ` : ''}Valores em R$ · acumulado ${esc(C.periodo)} · fonte: contabilidade</div>`;
+  return slide('balanco', '4. Resultado contábil', 'Balanço Patrimonial · Grupo World', `Contábil · posição acumulada ${esc(C.periodo)} · ${B.cols.slice(0, -1).map(esc).join(', ')} e total`, corpo);
+}
 function sImagem(id, sec, tit, alvo, txt) { return slide(id, sec, tit, '', ST.img[alvo] ? `<div class="imgfull"><img src="${ST.img[alvo]}" alt=""></div>` : pendente('Aguardando o arquivo da contabilidade', txt)); }
 function sKPIs() {
   const def = `<table class="t edt"><tr><th class="l">Indicador</th><th>Enviado</th><th>Link</th></tr>${['RH – Horas extras e quantidade de funcionários (per capita)', 'RH – Indicador de pessoal operacional', 'RH – Custo mensal dos colaboradores', 'Relatório do sistema (analítico)', 'Funil de vendas', 'Indicadores de projetos', 'Controle de vencimento dos contratos fixos', 'Faturamento WS', 'Estoque de revenda'].map(n => `<tr><td class="l">${n}</td><td style="text-align:center">SIM</td><td style="text-align:center">ABRIR</td></tr>`).join('')}</table>`;
@@ -991,7 +1040,7 @@ function pendencias() {
   if (!ST.opr) p.push('OPR do mês não carregado: indicadores manuais ficaram em branco.'); else if (oprVelho()) p.push(`O OPR carregado é de ${ST.opr.periodo}: os indicadores manuais (estoque, inadimplência, contábeis) são desse período, não de ${mesAb()}.`);
   if (!ST.estoque || !ST.estoque[a] || ST.estoque[a][ST.mes] == null) p.push(`Estoque de ${mesAb()} não carregado.`);
   if (!ST.inad) p.push('Inadimplência do mês não carregada.');
-  if (!ST.img.contabil) p.push('DRE contábil não carregada.'); if (!ST.img.balanco) p.push('Balanço patrimonial não carregado.'); if (!ST.img.contratos) p.push('Vencimento dos contratos não carregado.');
+  if (!ST.img.contabil && !ST.cont) p.push('DRE contábil não carregada.'); if (!ST.img.balanco && !ST.cont) p.push('Balanço patrimonial não carregado.'); if (!ST.img.contratos) p.push('Vencimento dos contratos não carregado.');
   if (ST.fat) ST.fat.dif.forEach(d => p.push(d));
   return p;
 }
@@ -1060,7 +1109,7 @@ function listar() {
   const a = ST.ano, it = [
     ['DRE Treasy ' + a + ' (planejado + realizado)', !!(ST.dre[a] && ST.dre[a].temP)], ['DRE Treasy ' + (a - 1), temAno(a - 1)], ['DRE Treasy ' + (a - 2), temAno(a - 2)],
     ['Faturamento ' + a, !!ST.fatArq[a]], ['Faturamento ' + (a - 1) + ' (traz ' + (a - 2) + ')', !!ST.fatArq[a - 1]], ['Posição Bancos', !!ST.bancos], ['OPR', !!ST.opr],
-    ['Estoque de revenda', !!ST.estoque], ['Inadimplência', !!ST.inad], ['DRE contábil (imagem)', !!ST.img.contabil], ['Balanço (imagem)', !!ST.img.balanco], ['Contratos (imagem)', !!ST.img.contratos]];
+    ['Estoque de revenda', !!ST.estoque], ['Inadimplência', !!ST.inad], ['DRE contábil', !!(ST.img.contabil || ST.cont)], ['Balanço patrimonial', !!(ST.img.balanco || ST.cont)], ['Contratos (imagem)', !!ST.img.contratos]];
   const n = it.filter(x => x[1]).length;
   $('#status').innerHTML = `<div class="st-h">Arquivos do mês <small style="font-weight:400;color:var(--sub)">${n} de ${it.length}</small></div><ul>${it.map(([t, ok]) => `<li class="${ok ? 'ok' : 'pd'}">${ok ? '✓' : '○'} ${t}</li>`).join('')}</ul>
     <div class="arq">${ST.arquivos.map(x => `<div>📄 <b>${esc(x.nome)}</b> → ${esc(x.desc)}</div>`).join('')}${ST.avisos.map(x => `<div class="warn">⚠ ${esc(x)}</div>`).join('')}</div>`;
@@ -1069,8 +1118,8 @@ function render() {
   if (ST.ano == null) return;
   const h = sCapa() + sPontos() + sPauta() + sOrdem() + sResumo() + sOPR() + sFatConsolidado() + sFatUnidades() + UNID.map(([u, n], i) => sFatUnidade(u, n, i)).join('') + sEstoque() + sInad()
     + sSaldos() + sCaixaAnos() + sDRE() + sReceitaCentros() + GRUPOS.map(sGrupo).join('')
-    + sImagem('contabil', '4. Resultado contábil', 'Demonstrativo do Resultado do Exercício · Grupo World', 'contabil', 'Solte o print (PNG/JPG) da DRE contábil com "DRE" no nome do arquivo.')
-    + sImagem('balanco', '4. Resultado contábil', 'Balanço Patrimonial · Grupo World', 'balanco', 'Solte o print do balanço com "Balanço" no nome do arquivo.')
+    + (ST.cont ? sContabilDRE() : sImagem('contabil', '4. Resultado contábil', 'Demonstrativo do Resultado do Exercício · Grupo World', 'contabil', 'Solte a planilha da contabilidade (Grupo World consolidado) ou o print da DRE com "DRE" no nome.'))
+    + (ST.cont ? sContabilBalanco() : sImagem('balanco', '4. Resultado contábil', 'Balanço Patrimonial · Grupo World', 'balanco', 'Solte a planilha da contabilidade (Grupo World consolidado) ou o print do balanço com "Balanço" no nome.'))
     + sImagem('contratos', '4. Resultado contábil', 'Contratos · Vencimentos', 'contratos', 'Solte o print do controle de vencimento com "Contratos" no nome do arquivo.')
     + sKPIs() + sFoco() + sFim() + sFantasma();
   const deck = $('#deck'); deck.innerHTML = h;
