@@ -287,6 +287,7 @@ function classificar(wb) {
   if (nomes.some(n => /^BANCOS \d{4}/.test(n))) return 'bancos';
   if (nomes.some(n => /POSICAO ESTOQUE/.test(n))) return 'estoque';
   if (nomes.includes('BASE') && nomes.includes('RESUMO')) return 'inad';
+  { const sb = wb.SheetNames.find(n => norm(n) === 'BASE'); if (sb) { const H = (aoa(wb.Sheets[sb]).slice(0, 6).find(l => l && l.some(v => norm(v) === 'CLIENTE')) || []).map(norm); if (H.includes('VALOR') && H.some(t => /^ATRASO|^VENC/.test(t))) return 'inad'; } }
   for (const sn of wb.SheetNames) { const r = aoa(wb.Sheets[sn]).slice(0, 8); if (r.some(l => l && norm(l[0]) === 'INDICADOR')) return 'opr'; }
   return null;
 }
@@ -395,7 +396,7 @@ function lerEstoque(wb) {
 }
 // ---------- Inadimplência ----------
 function lerInad(wb) {
-  const sb = wb.SheetNames.find(n => norm(n) === 'BASE'), sr = wb.SheetNames.find(n => norm(n) === 'RESUMO');
+  const sb = wb.SheetNames.find(n => norm(n) === 'BASE'), sr = wb.SheetNames.find(n => norm(n) === 'RESUMO') || wb.SheetNames.find(n => norm(n) !== 'BASE');
   const L = aoa(wb.Sheets[sb]); const hr = L.findIndex(l => l && l.some(v => norm(v) === 'CLIENTE')); const H = (L[hr] || []).map(norm);
   const iC = H.indexOf('CLIENTE'), iV = H.indexOf('VALOR'), iA = H.findIndex(t => /^ATRASO/.test(t)), iN = H.indexOf('NF'), iD = H.findIndex(t => /^VENC/.test(t));
   const tit = [];
@@ -751,7 +752,7 @@ function sEstoque() {
 }
 function sInad() {
   const I = ST.inad;
-  if (!I) return slide('inad', '1. Faturamento', 'Inadimplência Administrativa', '', pendente('Inadimplência do mês ainda não chegou', 'Solte a planilha "Inadimplência Administrativa" (abas Resumo e Base).'));
+  if (!I) return slide('inad', '1. Faturamento', 'Inadimplência Administrativa', '', pendente('Inadimplência do mês ainda não chegou', 'Solte a planilha "Inadimplência Administrativa" (aba Base com Cliente, NF, Valor, Vencimento e Atraso).'));
   const tot = soma(I.tit.map(x => x.valor)); const porCli = {}; I.tit.forEach(x => (porCli[x.cli] = (porCli[x.cli] || 0) + x.valor));
   const cl = Object.entries(porCli).sort((a, b) => b[1] - a[1]);
   const faixas = [['até 30 dias', 0, 30], ['31 a 60', 31, 60], ['61 a 90', 61, 90], ['91 a 180', 91, 180], ['acima de 180', 181, 1e9]].map(([n, a, b]) => ({ n, v: soma(I.tit.filter(x => x.atraso >= a && x.atraso <= b).map(x => x.valor)) }));
